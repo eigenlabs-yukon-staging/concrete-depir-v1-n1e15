@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "title": "Starter: Finite-difference two-server PIR (4 KiB records) at n = 10^15",
+  "title": "2D-Factored Block-Simplex Degree-3 PIR (bs_f_B5680_k5, Global C = 363,520 Record) at n = 10^15",
   "claims": [
     {
-      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py.",
+      "statement": "The 2D-factored Block-Simplex degree-3 native point bs_f_B5680_k5 (B = 5680, k = 5, L = 32) of proof.md is perfectly correct and perfectly one-server private, and its exact per-server quantities and client gate counts match proof.md and costs.py.",
       "evidence": [
         "proof.md",
         "costs.py"
@@ -14,59 +14,59 @@
         "size": "1e15",
         "kind": "theorem",
         "data": {
-          "family": "finite-differences",
-          "variant": "fd-table-4KiB",
-          "params": "integer m, odd integer D, 3 <= D <= m/2, k = 32768",
-          "costs_sha256": "200dd6a9032225ddcfc536803858e793dc9aa6f5ea5b6c5fcd628e9ea6b87b70",
+          "family": "block-simplex",
+          "variant": "block-simplex3-factored",
+          "params": "B=5680, k=5 (L=32), w=32768",
+          "costs_sha256": "4ee5670cb248befa53a6d531a831b7638fc9638a7b369452e86286065fc38959",
           "headline_point": {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "bs_f_B5680_k5",
+            "n0": "1000263167508480",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "1000263167508480",
+              "30525609360",
+              "30525609360",
+              "1000263167508480",
+              "4126085565790720",
+              "0",
+              "181760",
+              "181760"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "1000263167508480",
+              "30525609360",
+              "30525609360",
+              "1000263167508480",
+              "4126085565790720",
+              "0",
+              "181760",
+              "181760"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "1216850",
+            "gr": "545279",
             "kc": "p",
             "kp": "p"
           },
           "conversion": {
             "kind": "pad",
-            "x": "m43D13",
+            "x": "bs_f_B5680_k5",
             "y": "",
             "a": "1",
             "b": "1"
           },
           "exact_scores": {
-            "W": "235790336043",
-            "S": "288230376151711744",
-            "C": "235790336043",
-            "L": "943168554760",
-            "P": "4009524281466683392"
+            "W": "5126348733299200",
+            "S": "1000263167508480",
+            "C": "363520",
+            "L": "1762129",
+            "P": "1000263167508480"
           }
         }
       }
     },
     {
-      "statement": "Server work W = 235790336043 at n = 10^15 (pad of m43D13).",
+      "statement": "Server work W = 5126348733299200 at n = 10^15 (bs_f_B5680_k5, conversion = pad).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "5126348733299200",
         "denominator": "1"
       },
       "evidence": [
@@ -75,9 +75,9 @@
       ]
     },
     {
-      "statement": "Per-server storage S = 288230376151711744 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server storage S = 1000263167508480 bits at n = 10^15 (bs_f_B5680_k5, conversion = pad).",
       "score": {
-        "numerator": "288230376151711744",
+        "numerator": "1000263167508480",
         "denominator": "1"
       },
       "evidence": [
@@ -86,9 +86,9 @@
       ]
     },
     {
-      "statement": "Per-server communication C = 235790336043 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server communication C = 363520 bits at n = 10^15 (bs_f_B5680_k5, conversion = pad).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "363520",
         "denominator": "1"
       },
       "evidence": [
@@ -97,9 +97,9 @@
       ]
     },
     {
-      "statement": "Client work L = 943168554760 gates at n = 10^15 (pad of m43D13).",
+      "statement": "Client work L = 1762129 gates at n = 10^15 (bs_f_B5680_k5, conversion = pad).",
       "score": {
-        "numerator": "943168554760",
+        "numerator": "1762129",
         "denominator": "1"
       },
       "evidence": [
@@ -108,9 +108,9 @@
       ]
     },
     {
-      "statement": "Preprocessing P = 4009524281466683392 units at n = 10^15 (pad of m43D13).",
+      "statement": "Preprocessing P = 1000263167508480 units at n = 10^15 (bs_f_B5680_k5, conversion = pad).",
       "score": {
-        "numerator": "4009524281466683392",
+        "numerator": "1000263167508480",
         "denominator": "1"
       },
       "evidence": [
@@ -123,7 +123,7 @@
     {
       "id": "run_costs",
       "source": "costs.py",
-      "purpose": "Run starter small_case_test() and emit declared native points in the Docker sandbox.",
+      "purpose": "Run small_case_test() and emit declared native points in the Docker sandbox.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -166,47 +166,47 @@
         "k": 15,
         "pts": [
           {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "bs_f_B5680_k5",
+            "n0": "1000263167508480",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "1000263167508480",
+              "30525609360",
+              "30525609360",
+              "1000263167508480",
+              "4126085565790720",
+              "0",
+              "181760",
+              "181760"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "1000263167508480",
+              "30525609360",
+              "30525609360",
+              "1000263167508480",
+              "4126085565790720",
+              "0",
+              "181760",
+              "181760"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "1216850",
+            "gr": "545279",
             "kc": "p",
             "kp": "p"
           }
         ],
         "conversion": {
           "kind": "pad",
-          "x": "m43D13",
+          "x": "bs_f_B5680_k5",
           "y": "",
           "a": "1",
           "b": "1"
         },
         "claimed_scores": {
-          "W": "235790336043",
-          "S": "288230376151711744",
-          "C": "235790336043",
-          "L": "943168554760",
-          "P": "4009524281466683392"
+          "W": "5126348733299200",
+          "S": "1000263167508480",
+          "C": "363520",
+          "L": "1762129",
+          "P": "1000263167508480"
         }
       }
     }
