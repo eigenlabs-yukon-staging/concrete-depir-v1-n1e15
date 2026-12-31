@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "title": "Starter: Finite-difference two-server PIR (4 KiB records) at n = 10^15",
+  "title": "Telescoping Four-Russians Factored Block-Simplex PIR (W*C = 1.197e20, W*L = 3.222e20, L = 981110) at n = 10^15",
   "claims": [
     {
-      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py.",
+      "statement": "For every integer B >= 8, k >= 8 (L = 2^k), and 3 <= G <= L/2, the Telescoping Four-Russians Block-Simplex degree-3 two-server PIR scheme over F2 of proof.md is perfectly correct and perfectly private, and its exact per-server quantities and client gate counts match proof.md section 0 and costs.py.",
       "evidence": [
         "proof.md",
         "costs.py"
@@ -14,59 +14,59 @@
         "size": "1e15",
         "kind": "theorem",
         "data": {
-          "family": "finite-differences",
-          "variant": "fd-table-4KiB",
-          "params": "integer m, odd integer D, 3 <= D <= m/2, k = 32768",
-          "costs_sha256": "200dd6a9032225ddcfc536803858e793dc9aa6f5ea5b6c5fcd628e9ea6b87b70",
+          "family": "block-simplex",
+          "variant": "block-simplex3-t4r",
+          "params": "integer B >= 8, integer k >= 8, integer G with 3 <= G <= 2^(k-1)",
+          "costs_sha256": "350f049a7ddf7d76196d8fd9f34a8c6fc16ac706bf110bda679aa133921a13aa",
           "headline_point": {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "bs_t4r_B356_k9_G41",
+            "n0": "1000783751413760",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "976764941379829760",
+              "4891411520",
+              "4891411520",
+              "160281772687360",
+              "168100395563008",
+              "976604659607142400",
+              "182272",
+              "182272"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "976764941379829760",
+              "4891411520",
+              "4891411520",
+              "160281772687360",
+              "168100395563008",
+              "976604659607142400",
+              "182272",
+              "182272"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "434295",
+            "gr": "546815",
             "kc": "p",
             "kp": "p"
           },
           "conversion": {
             "kind": "pad",
-            "x": "m43D13",
+            "x": "bs_t4r_B356_k9_G41",
             "y": "",
             "a": "1",
             "b": "1"
           },
           "exact_scores": {
-            "W": "235790336043",
-            "S": "288230376151711744",
-            "C": "235790336043",
-            "L": "943168554760",
-            "P": "4009524281466683392"
+            "W": "328382168250368",
+            "S": "976764941379829760",
+            "C": "364544",
+            "L": "981110",
+            "P": "1953369600986972160"
           }
         }
       }
     },
     {
-      "statement": "Server work W = 235790336043 at n = 10^15 (pad of m43D13).",
+      "statement": "Server work W = 328382168250368 at n = 10^15 (pad of bs_t4r_B356_k9_G41).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "328382168250368",
         "denominator": "1"
       },
       "evidence": [
@@ -75,9 +75,9 @@
       ]
     },
     {
-      "statement": "Per-server storage S = 288230376151711744 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server storage S = 976764941379829760 bits at n = 10^15 (pad of bs_t4r_B356_k9_G41).",
       "score": {
-        "numerator": "288230376151711744",
+        "numerator": "976764941379829760",
         "denominator": "1"
       },
       "evidence": [
@@ -86,9 +86,9 @@
       ]
     },
     {
-      "statement": "Per-server communication C = 235790336043 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server communication C = 364544 bits at n = 10^15 (pad of bs_t4r_B356_k9_G41).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "364544",
         "denominator": "1"
       },
       "evidence": [
@@ -97,9 +97,9 @@
       ]
     },
     {
-      "statement": "Client work L = 943168554760 gates at n = 10^15 (pad of m43D13).",
+      "statement": "Client work L = 981110 gates at n = 10^15 (pad of bs_t4r_B356_k9_G41).",
       "score": {
-        "numerator": "943168554760",
+        "numerator": "981110",
         "denominator": "1"
       },
       "evidence": [
@@ -108,9 +108,9 @@
       ]
     },
     {
-      "statement": "Preprocessing P = 4009524281466683392 units at n = 10^15 (pad of m43D13).",
+      "statement": "Preprocessing P = 1953369600986972160 units at n = 10^15 (pad of bs_t4r_B356_k9_G41).",
       "score": {
-        "numerator": "4009524281466683392",
+        "numerator": "1953369600986972160",
         "denominator": "1"
       },
       "evidence": [
@@ -123,7 +123,7 @@
     {
       "id": "run_costs",
       "source": "costs.py",
-      "purpose": "Run starter small_case_test() and emit declared native points in the Docker sandbox.",
+      "purpose": "Run small_case_test() and emit declared native points in the Docker sandbox.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -166,47 +166,47 @@
         "k": 15,
         "pts": [
           {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "bs_t4r_B356_k9_G41",
+            "n0": "1000783751413760",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "976764941379829760",
+              "4891411520",
+              "4891411520",
+              "160281772687360",
+              "168100395563008",
+              "976604659607142400",
+              "182272",
+              "182272"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "976764941379829760",
+              "4891411520",
+              "4891411520",
+              "160281772687360",
+              "168100395563008",
+              "976604659607142400",
+              "182272",
+              "182272"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "434295",
+            "gr": "546815",
             "kc": "p",
             "kp": "p"
           }
         ],
         "conversion": {
           "kind": "pad",
-          "x": "m43D13",
+          "x": "bs_t4r_B356_k9_G41",
           "y": "",
           "a": "1",
           "b": "1"
         },
         "claimed_scores": {
-          "W": "235790336043",
-          "S": "288230376151711744",
-          "C": "235790336043",
-          "L": "943168554760",
-          "P": "4009524281466683392"
+          "W": "328382168250368",
+          "S": "976764941379829760",
+          "C": "364544",
+          "L": "981110",
+          "P": "1953369600986972160"
         }
       }
     }
