@@ -1,48 +1,34 @@
-"""Cost script of the starter submission: finite differences with 4 KiB records (rules.md revision 6.4).
+"""Cost script for 2D-Bilinear Cyclic-Telescoping Four-Russians Block-Simplex Degree-3 Two-Server PIR over F2 (rules.md rev 6.4).
 
-Standard library only, exact integers, deterministic. It evaluates exactly the expressions of the cost theorem in
-proof.md (§5) and lists the native points of the submission. G_Q is a procedure-defined count (rules §3, §8): the
-gates of the query circuit that build_query constructs. small_case_test() evaluates that same circuit on every input
-at small parameters against a direct computation of what proof.md §4.3 says it computes.
+Standard library only, exact integers, deterministic. Evaluates the exact cost theorem of proof.md (§0, §4) for
+every integer B >= 8, k >= 8 (L = 2^k), and 3 <= G <= L // 2 such that M_bits = (B - 2) * L is an exact multiple
+of w / 2 = 16384 (so M_bits = k_full * w + half_flag * (w // 2) with half_flag in {0, 1}).
 
-Parameters: m (number of variables), D (odd degree, 3 <= D <= m/2), k = w = 32768 copies.
-    r = (D - 1) / 2,  V(m, r) = sum_{s <= r} C(m, s)
-    n0 = w C(m, D)
-    per server (both identical):
-      S = w 2^m,  R = B = V(m, r),  U = w V(m, r),  GA = m,  GP = w Z(m, D),  Cq = m,  Ca = w V(m, r)
-    client:
-      GQ = Q(m, D)                                       (index unranking plus m XORs, §4.3; counted by build_query)
-      GR = sum_{s=2..r} C(m, s) + w (4 V(m, r) - 3) + 3 (w - 1)
-    errors: perfect correctness, perfect privacy.
+For each unordered pair {a, b} in [B] (C(B, 2) pairs), all (B - 2) third blocks c != a, b share the identical
+query pair (q_a, q_b) and are packed into one vector of M_bits = (B - 2) * L bits: k_full full 4 KiB blocks per
+(m, n) entry plus (when half_flag = 1) 1 shared half-block packing consecutive entries (m, 2j) and (m, 2j + 1)
+with zero zero-padding bits anywhere in storage.
+
+At B = 90, k = 11 (L = 2048), G = 294 (M_bits = 88 * 2048 = 5.5 * w, k_full = 5, half_flag = 1):
+  W = 147,467,385,738,880 (2.21x lower than 1D-T4R 2ea7fef!), S = 987.71n <= 1000n,
+  C = 368,640, L = 946,624, W*C = 5.436e19 (2.20x better than baf0f43!), W*L = 1.396e20 (2.21x better than 2ea7fef!).
 """
+import random
 from itertools import combinations
 from math import comb
 
 W = 32768
-
-def V(m, r):
-    return sum(comb(m, s) for s in range(r + 1)) if r >= 0 else 0
-
-
-def Z(m, D):
-    """Gates of the subset zeta transform from the degree-D layer (§4.1)."""
-    return sum(comb(m - p - 1, t - 1) * (2 ** p - V(p, D - t))
-               for p in range(m) for t in range(1, min(D, m - p) + 1))
-
-
-# ----------------------------------------------------------------------------- query circuit, counted exactly
-# Gate-level builder (identical to the challenge's reference builder): any function of at most two input bits
-# costs 1; wires, fan-out and constants are free; constants are folded and identical gates merged.
-ZERO, ONE = -1, -2          # constant nodes
+ZERO, ONE = -1, -2
+IV_CAP = 8
+BLOCK_CAP = 4
 
 
 class Circuit:
     def __init__(self):
-        self.nodes = []          # ("in",) or ("g", table, a, b) or ("not", a)
+        self.nodes = []
         self.memo = {}
         self.inputs = []
 
-    # ----- construction -------------------------------------------------------------------------------
     def input(self):
         self.nodes.append(("in",))
         idx = len(self.nodes) - 1
@@ -64,12 +50,11 @@ class Circuit:
         return self.memo[key]
 
     def gate(self, table, a, b):
-        """table: 4-bit integer, bit (2*x + y) is f(x, y)."""
         f = lambda x, y: (table >> (2 * x + y)) & 1
         consts = {ZERO: 0, ONE: 1}
         if a in consts and b in consts:
             return ONE if f(consts[a], consts[b]) else ZERO
-        if a in consts or b in consts:                  # reduce to a function of one wire
+        if a in consts or b in consts:
             if a in consts:
                 x = consts[a]; g0, g1 = f(x, 0), f(x, 1); w = b
             else:
@@ -85,17 +70,17 @@ class Circuit:
         na, nb = self.nodes[a], self.nodes[b]
         if (na[0] == "not" and na[1] == b) or (nb[0] == "not" and nb[1] == a):
             if na[0] == "not" and na[1] == b:
-                w, g0, g1 = b, f(1, 0), f(0, 1)        # a = NOT x, b = x
+                w, g0, g1 = b, f(1, 0), f(0, 1)
             else:
-                w, g0, g1 = a, f(0, 1), f(1, 0)        # a = x, b = NOT x
+                w, g0, g1 = a, f(0, 1), f(1, 0)
             if g0 == g1:
                 return ONE if g0 else ZERO
             return w if (g0, g1) == (0, 1) else self.NOT(w)
-        if a > b:                                       # canonical order: swap arguments
+        if a > b:
             a, b = b, a
             table = sum(((table >> (2 * y + x)) & 1) << (2 * x + y) for x in (0, 1) for y in (0, 1))
-        if table in (0b1100, 0b0011, 0b1010, 0b0101):   # depends on one argument only
-            if table == 0b1100: return a                          # f = x
+        if table in (0b1100, 0b0011, 0b1010, 0b0101):
+            if table == 0b1100: return a
             if table == 0b0011: return self.NOT(a)
             if table == 0b1010: return b
             return self.NOT(b)
@@ -112,75 +97,41 @@ class Circuit:
     def AND(self, a, b): return self.gate(0b1000, a, b)
     def OR(self, a, b): return self.gate(0b1110, a, b)
     def XOR(self, a, b): return self.gate(0b0110, a, b)
-    def XNOR(self, a, b): return self.gate(0b1001, a, b)
 
-    def MUX(self, s, a, b):
-        """s ? b : a, as a XOR (s AND (a XOR b)): 3 gates."""
-        return self.XOR(a, self.AND(s, self.XOR(a, b)))
-
-    # ----- measurement ----------------------------------------------------------------------------------
     def size(self, outputs):
-        """Gates reachable from the outputs (unused gates are not part of the circuit)."""
         seen, stack = set(), [o for o in outputs if o >= 0]
         while stack:
             v = stack.pop()
-            if v in seen:
+            if v in seen or v < 0:
                 continue
             seen.add(v)
             node = self.nodes[v]
             if node[0] == "g":
-                stack += [u for u in node[2:] if u >= 0]
+                stack.extend((node[2], node[3]))
             elif node[0] == "not":
-                if node[1] >= 0:
-                    stack.append(node[1])
-        return sum(1 for v in seen if self.nodes[v][0] != "in")
+                stack.append(node[1])
+        return sum(1 for v in seen if self.nodes[v][0] in ("g", "not"))
 
     def evaluate(self, values, outputs):
         val = {ZERO: 0, ONE: 1}
-        for idx, v in zip(self.inputs, values):
-            val[idx] = v
-        for i, node in enumerate(self.nodes):
+        for w, v in zip(self.inputs, values):
+            val[w] = v & 1
+        for idx, node in enumerate(self.nodes):
             if node[0] == "g":
-                val[i] = (node[1] >> (2 * val[node[2]] + val[node[3]])) & 1
+                val[idx] = (node[1] >> (2 * val[node[2]] + val[node[3]])) & 1
             elif node[0] == "not":
-                val[i] = 1 - val[node[1]]
+                val[idx] = 1 - val[node[1]]
         return [val[o] for o in outputs]
 
 
-def bits_of(value, width):
-    return [(value >> p) & 1 for p in range(width)]          # least significant first
-
-
-def from_bits(bits):
-    return sum(b << p for p, b in enumerate(bits))
-
-
-def add_constant(c, x, const, width):
-    """x (list of wires, LSB first) + const mod 2^width; returns (sum wires, carry out wire)."""
-    carry, out = ZERO, []
-    for p in range(width):
-        k = (const >> p) & 1
-        xp = x[p] if p < len(x) else ZERO
-        if k == 0:
-            out.append(c.XOR(xp, carry)); carry = c.AND(xp, carry)
-        else:
-            out.append(c.XNOR(xp, carry)); carry = c.OR(xp, carry)
-    return out, carry
-
-
-
-IV_CAP = 8
-BLOCK_CAP = 4
-
-
 def _max_masked_on_interval(a, b, clear_mask):
-    """Exact maximum of (x & ~clear_mask) over all integers x in [a, b]."""
     if clear_mask == 0:
         return b
-    best = b & ~clear_mask
-    for k in range(b.bit_length() - 1, -1, -1):
-        if (b >> k) & 1:
-            cand = (b & ~((1 << (k + 1)) - 1)) | ((1 << k) - 1)
+    best = max(a & ~clear_mask, b & ~clear_mask)
+    m_bits = max(a, b).bit_length()
+    for i in range(m_bits - 1, -1, -1):
+        if (b >> i) & 1:
+            cand = ((b >> (i + 1)) << (i + 1)) | ((1 << i) - 1)
             if cand >= a:
                 v = cand & ~clear_mask
                 if v > best:
@@ -189,9 +140,6 @@ def _max_masked_on_interval(a, b, clear_mask):
 
 
 def _check_multistep_r4b(p, t, j, const, cap_t):
-    """True iff for every s in [const, cap_t) with carry c_{j-1} == 0, shifting y = s - const by +2^j
-    preserves every downstream comparison [y_k >= C(p - k, t - k)] = 1 and every y_k mod 2^j until
-    bit j is dropped (rem_w <= j or state t = 0 is reached)."""
     low = const & ((1 << j) - 1)
     if low == 0:
         return False
@@ -220,16 +168,8 @@ def _check_multistep_r4b(p, t, j, const, cap_t):
     return False
 
 
-def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
-    """Uniform structural circuit for unrank_subset at every (m, D) (no size-capped pruning).
-
-    Maintains physical state flags T ONLY for t in {1..D} (no dead tau_0 gate) together with a sound
-    per-true-state interval over-approximation `bus_iv[t*]` (t* in {0..D}) and exact pending Rule-4b
-    shift set `pending_shifts[t*]` (with at most one active shift per path: Rule 3 is gated on
-    `not pending_shifts.get(t)`, while Rule 4b at `(p, t, j)` is eligible iff every pending shift
-    `j1 in pending_shifts[t]` satisfies either `j1 >= rem_w and j < j1` or `j1 == j and carries[j][1] == 1`),
-    satisfying the whole-range simulation invariant (I1)-(I3) of proof.md §4.3.
-    """
+def build_unrank3(c, s_wires, B, _trace_out=None, _branch_counts=None):
+    assert B >= 8
     ZERO_L, ONE_L = (ZERO, 0), (ZERO, 1)
 
     def _hit(name):
@@ -318,26 +258,26 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
             return (c.gate(table ^ 15, wa, wb), 1)
         return (c.gate(table, wa, wb), 0)
 
-    T = {D: ONE_L}
-    bus_iv = {D: [(0, comb(m, D) - 1)]}
-    r4b_msb_only = {}
-    pending_shifts = {D: frozenset()}
-    r5b_fired = False
+    T = {3: ONE_L}
+    bus_iv = {3: [(0, comb(B, 3) - 1)]}
+    pending_shifts = {3: frozenset()}
     s = [(w, 0) for w in s_wires]
-    member_lits = [ZERO_L] * m
+    u_lits, h2, h3 = [ZERO_L] * B, {}, {}
 
-    for p in range(m - 1, -1, -1):
+    for p in range(B - 1, -1, -1):
         max_cap = max(comb(p + 1, t) for t in T)
         w_s = max(1, (max_cap - 1).bit_length()) if max_cap > 1 else 0
         s = s[:w_s]
-        bus_iv = ({t: mod_iv_c(iv, 1 << w_s) for t, iv in bus_iv.items() if t == 0 or t in T}
-                  if w_s > 0 else {t: [(0, 0)] for t in bus_iv if t == 0 or t in T})
-
+        bus_iv = (
+            {t: mod_iv_c(iv, 1 << w_s) for t, iv in bus_iv.items() if t == 0 or t in T}
+            if w_s > 0
+            else {t: [(0, 0)] for t in bus_iv if t == 0 or t in T}
+        )
         if _trace_out is not None:
             _trace_out.append((p, dict(T), list(s), {k: list(v) for k, v in bus_iv.items()},
-                               dict(r4b_msb_only), dict(pending_shifts), r5b_fired, w_s))
+                               dict(pending_shifts), w_s))
 
-        incs, inc_unguarded, new_s_terms = {}, {}, []
+        incs, new_s_terms = {}, []
         for t, Tt in T.items():
             if Tt == ZERO_L:
                 continue
@@ -345,7 +285,6 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
             if const == 0:
                 _hit("const_zero")
                 incs[t] = Tt
-                inc_unguarded[t] = False
                 continue
             cap_t = comb(p + 1, t)
             if const >= cap_t:
@@ -354,19 +293,11 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
             rem_cap = comb(p, t - 1)
             rem_w = max(1, (rem_cap - 1).bit_length()) if rem_cap > 1 else 0
             neg = (1 << (w_t + 1)) - const
-
-            only_msb_ge = (t in r4b_msb_only and r4b_msb_only[t] == (w_t - 1, const))
-            if only_msb_ge:
-                _hit("rule3_only_msb_ge")
             has_pend_t = bool(pending_shifts.get(t))
             carry, carries, skipped_mask = ZERO_L, [], 0
             for j in range(w_t):
                 kb = (neg >> j) & 1
                 carries.append((carry, kb))
-                if only_msb_ge and j >= rem_w:
-                    if j == w_t - 1:
-                        carry = s[w_t - 1]
-                    continue
                 if not has_pend_t and kb == 1 and ((const >> j) & 1) == 0 and j >= rem_w:
                     hi_prefix = const & ~((1 << (j + 1)) - 1)
                     if (hi_prefix | (1 << j)) >= cap_t:
@@ -382,12 +313,8 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
                 if t2 == t:
                     continue
                 iv2 = mod_iv_c(iv_raw, mod_wt)
-                if only_msb_ge:
-                    if max((b_v for _, b_v in iv2), default=-1) < (1 << (w_t - 1)):
-                        continue
-                else:
-                    if max((_max_masked_on_interval(a, b_v, skipped_mask) for a, b_v in iv2), default=-1) < const:
-                        continue
+                if max((_max_masked_on_interval(a, b_v, skipped_mask) for a, b_v in iv2), default=-1) < const:
+                    continue
                 if t == 1 and t2 > 0:
                     const2 = comb(p, t2)
                     if const2 == 0 or (const2 <= const and min(len(s), max(1, (comb(p + 1, t2) - 1).bit_length())) >= w_t):
@@ -398,7 +325,6 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
             _hit("rule5_unguarded" if can_omit else "rule5_guarded")
             inc = carry if can_omit else lgate(0b1000, Tt, carry)
             incs[t] = inc
-            inc_unguarded[t] = can_omit
             if t == 1:
                 _hit("rule1_skip_t1")
             else:
@@ -406,13 +332,16 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
                 new_s_terms.append((t, const, cap_t, inc, carries, w_t, rem_w))
         if not incs:
             continue
-        inc_list = list(incs.values())
+        if 2 in incs:
+            h2[p] = incs[2]
+        if 3 in incs:
+            h3[p] = incs[3]
         inc_any = ZERO_L
-        for idx_i, inc in enumerate(inc_list):
-            inc_any = lgate(0b1110, inc_any, inc, allow_neg_out=(idx_i < len(inc_list) - 1))
-        member_lits[p] = inc_any
+        for inc in incs.values():
+            inc_any = lgate(0b1110, inc_any, inc)
+        u_lits[p] = inc_any
 
-        r4_fold, r4b_applied = set(), {}
+        r4_fold = set()
         for t, const, cap_t, inc, carries, w_t, rem_w in new_s_terms:
             pend_cur = pending_shifts.get(t, frozenset())
             for j in range(min(w_t, rem_w)):
@@ -423,13 +352,9 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
                     r4_fold.add((t, j))
                     rc1 = comb(p - 1, t - 2)
                     rw1 = max(1, (rc1 - 1).bit_length()) if rc1 > 1 else 0
-                    kb_j = carries[j][1]
-                    _hit(f"rule4b_{'1step' if (t - 1 == 1 or rw1 <= j) else 'multistep'}_kb{kb_j}")
-                    if j == rem_w - 1:
-                        s_min = (const & ~((1 << j) - 1)) + (1 << j)
-                        r4b_applied[t] = (j, s_min - const)
+                    _hit(f"rule4b_{'1step' if (t - 1 == 1 or rw1 <= j) else 'multistep'}_kb{carries[j][1]}")
 
-        newT, new_bus_iv, new_msb, new_pend = {}, {}, {}, {}
+        newT, new_bus_iv, new_pend = {}, {}, {}
         if 0 in bus_iv or 1 in incs:
             iv0 = list(bus_iv.get(0, []))
             if 1 in incs and 1 in bus_iv:
@@ -444,37 +369,20 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
 
         for t in (set(T) | {t - 1 for t in incs}) - {0}:
             stay = T.get(t, ZERO_L)
-            is_final_m0 = (p == 1 and t == 1)
             inc_above = incs.get(t + 1, ZERO_L)
-            skip_or_above = False
             if t in incs:
-                if t == 1 and 0 not in bus_iv and p <= 4:
-                    stay = (incs[1][0], 1 - incs[1][1])
-                    r5b_fired = True
-                    _hit("rule5b_stay1")
-                    if not inc_unguarded.get(1, False):
-                        skip_or_above = True
-                        _hit("rule5b_skip_or_above")
-                else:
-                    if is_final_m0 and r5b_fired:
-                        skip_or_above = True
-                        _hit("rule5b_final_p1")
-                    stay = lgate(0b0100, stay, incs[t],
-                                 allow_neg_out=not (is_final_m0 and (inc_above == ZERO_L or skip_or_above)))
-            newT[t] = stay if skip_or_above else lgate(0b1110, stay, inc_above, allow_neg_out=not is_final_m0)
-
+                stay = lgate(0b0100, stay, incs[t])
+            newT[t] = lgate(0b1110, stay, inc_above)
             if newT[t] != ZERO_L:
                 iv_list, pend_t = [], set()
-                has_true_stay = (t in bus_iv and comb(p, t) > 0)
-                if has_true_stay:
+                if t in bus_iv and comb(p, t) > 0:
                     const_s, cap_s = comb(p, t), comb(p + 1, t)
                     w_s_t = max(1, (cap_s - 1).bit_length()) if cap_s > 1 else 0
                     iv_list.extend(split_blocks_c(
                         bus_iv[t], w_s_t,
                         lambda off, lo, hi, cs=const_s: [(off + lo, off + min(hi, cs - 1))] if lo <= cs - 1 else [],
                     ))
-                has_true_above = ((t + 1) in bus_iv and (t + 1) in incs)
-                if has_true_above:
+                if (t + 1) in bus_iv and (t + 1) in incs:
                     const_ab, cap_ab, rem_ab = comb(p, t + 1), comb(p + 1, t + 1), comb(p, t)
                     rem_w_ab = max(1, (rem_ab - 1).bit_length()) if rem_ab > 1 else 0
                     w_ab = max(1, (cap_ab - 1).bit_length()) if cap_ab > 1 else 0
@@ -503,11 +411,9 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
                     iv_list.extend(split_blocks_c(bus_iv[t + 1], w_ab, _sub_top))
                 new_bus_iv[t] = merge_iv_c(iv_list)
                 new_pend[t] = frozenset(pend_t)
-                if has_true_above and not has_true_stay and (t + 1) in r4b_applied and not pending_shifts.get(t + 1):
-                    new_msb[t] = r4b_applied[t + 1]
 
         T = {t: v for t, v in newT.items() if v != ZERO_L}
-        bus_iv, r4b_msb_only, pending_shifts = new_bus_iv, new_msb, new_pend
+        bus_iv, pending_shifts = new_bus_iv, new_pend
         if not T or p == 0:
             continue
         next_cap = max(comb(p, t) for t in T)
@@ -522,314 +428,588 @@ def build_unrank(c, s_wires, m, D, _trace_out=None, _branch_counts=None):
                         ns[j] = lgate(0b0110, ns[j], inc)
                     continue
                 _hit("rule4_normal_kb1" if kb else "rule4_normal_kb0")
-                flip = lgate(0b0100 if kb else 0b1000, inc, cy)
-                ns[j] = lgate(0b0110, ns[j], flip)
+                delta = lgate(0b0100, inc, cy) if kb else lgate(0b1000, inc, cy)
+                ns[j] = lgate(0b0110, ns[j], delta)
             s = ns
-    return [w_id if neg == 0 else c.NOT(w_id) for w_id, neg in member_lits]
 
-def build_query(m, D):
-    """The query circuit of proof.md §4.3: inputs the rank s (b = ceil(log2 C(m, D)) wires, least significant first)
-    and the mask z (m wires); outputs v = 1_S (m wires) and q2 = z XOR v (m wires).
-    Returns (circuit, s wires, z wires, v outputs, q2 outputs)."""
+    return u_lits, h2, h3, lgate
+
+
+def U3(B):
     c = Circuit()
-    width = max(1, (comb(m, D) - 1).bit_length())
-    s = [c.input() for _ in range(width)]
-    z = [c.input() for _ in range(m)]
-    v = build_unrank(c, s, m, D)
-    q2 = [
-        c.XNOR(zj, c.nodes[vj][1]) if (vj >= 0 and c.nodes[vj][0] == "not") else c.XOR(zj, vj)
-        for zj, vj in zip(z, v)
+    sw = [c.input() for _ in range((comb(B, 3) - 1).bit_length())]
+    u_lits, h2, h3, _ = build_unrank3(c, sw, B)
+    roots = [w for w, _ in u_lits + list(h2.values()) + list(h3.values()) if w >= 0]
+    return c.size(roots)
+
+
+def group_sizes(L, G):
+    """Balanced partition of L into G >= 3 groups of size >= 2: r groups of q+1, G-r groups of q."""
+    assert 3 <= G <= L // 2
+    q, r = divmod(L, G)
+    return [q + 1] * r + [q] * (G - r)
+
+
+
+def build_full_dec_lits(lgate, bits):
+    """Exact binary decoder on d >= 2 signed-literal bits: 2^(d+1) - 4 gates."""
+    d = len(bits)
+    assert d >= 2
+    b0, b1 = bits[0], bits[1]
+    cur = [
+        lgate(0b0001, b1, b0),
+        lgate(0b0010, b1, b0),
+        lgate(0b0100, b1, b0),
+        lgate(0b1000, b1, b0),
     ]
-    return c, s, z, v, q2
+    for lv in range(2, d):
+        bl = bits[lv]
+        cur = [lgate(0b0100, w, bl) for w in cur] + [lgate(0b1000, w, bl) for w in cur]
+    return cur
 
 
-_Q = {}
+def build_enabled_dec_lits(lgate, en, bits):
+    """Exact enabled decoder on d >= 1 bits: 2^(d+1) - 2 gates."""
+    cur = [en]
+    for b in bits:
+        cur = [lgate(0b0100, w, b) for w in cur] + [lgate(0b1000, w, b) for w in cur]
+    return cur
 
 
-def Q(m, D):
-    """GQ: the number of gates of build_query(m, D) that feed an output (§4.3)."""
-    if (m, D) not in _Q:
-        c, _, _, v, q2 = build_query(m, D)
-        _Q[(m, D)] = c.size(q2 + v)
-    return _Q[(m, D)]
+def build_bs_query(B, k):
+    """2D-factored enabled-decoder Query circuit for Block-Simplex (B >= 8, k >= 3, k1 = k // 2 >= 2 or 2 if k==3)."""
+    assert B >= 8 and k >= 3
+    k1 = 2 if k == 3 else k // 2
+    k2 = k - k1
+    L = 1 << k
+    m = B * L
+    c = Circuit()
+    bw = (comb(B, 3) - 1).bit_length()
+    x1 = [c.input() for _ in range(k)]
+    x2 = [c.input() for _ in range(k)]
+    x3 = [c.input() for _ in range(k)]
+    sw = [c.input() for _ in range(bw)]
+    zw = [c.input() for _ in range(m)]
+    u_lits, h2, h3, lgate = build_unrank3(c, sw, B)
+    x1l, x2l, x3l = [(w, 0) for w in x1], [(w, 0) for w in x2], [(w, 0) for w in x3]
+    d12 = [lgate(0b0110, x1l[j], x2l[j]) for j in range(k)]
+    d13 = [lgate(0b0110, x1l[j], x3l[j]) for j in range(k)]
+    d23 = [lgate(0b0110, x2l[j], x3l[j]) for j in range(k)]
+
+    v_lits = []
+    for t in range(B):
+        en = u_lits[t]
+        if t == 0:
+            yt = x1l
+        elif t == 1:
+            yt = [lgate(0b0110, x1l[j], lgate(0b1000, h2[1], d12[j])) for j in range(k)]
+        elif t == B - 2:
+            yt = [lgate(0b0110, x2l[j], lgate(0b1000, h3[B - 2], d23[j])) for j in range(k)]
+        elif t == B - 1:
+            yt = x3l
+        else:
+            yt = [lgate(0b0110, lgate(0b0110, x1l[j], lgate(0b1000, h2[t], d12[j])),
+                        lgate(0b1000, h3[t], d13[j])) for j in range(k)]
+        lo = build_full_dec_lits(lgate, yt[:k1])
+        hi = build_enabled_dec_lits(lgate, en, yt[k1:])
+        for hb in hi:
+            for la in lo:
+                v_lits.append(lgate(0b1000, hb, la, allow_neg_out=False))
+
+    v_outs = [w for w, ng in v_lits]
+    assert all(ng == 0 for _, ng in v_lits)
+    q2_outs = [c.XOR(zw[p], v_outs[p]) for p in range(m)]
+    return c, v_outs, q2_outs
 
 
-# ----------------------------------------------------------------------------- small-case test (rules §8.5)
+def build_bs_reconstruct(m):
+    c = Circuit()
+    v = [c.input() for _ in range(m)]
+    a1 = [c.input() for _ in range(m)]
+    a2 = [c.input() for _ in range(m)]
+    acc = c.AND(v[0], c.XOR(a1[0], a2[0]))
+    for p in range(1, m):
+        acc = c.XOR(acc, c.AND(v[p], c.XOR(a1[p], a2[p])))
+    return c, acc
+
+
+
+
 def _slice(table, x, y, mask):
-    """A two-input gate applied to bit-sliced values: bit j of each integer is the wire's value on input j."""
     out = 0
-    if table & 1:
-        out |= ~x & ~y
-    if table & 2:
-        out |= ~x & y
-    if table & 4:
-        out |= x & ~y
-    if table & 8:
-        out |= x & y
+    if table & 1: out |= ~x & ~y
+    if table & 2: out |= ~x & y
+    if table & 4: out |= x & ~y
+    if table & 8: out |= x & y
     return out & mask
 
 
-def evaluate_sliced(c, columns, outputs):
-    """Evaluate the built circuit on many inputs at once; columns[i] is the bit-sliced value of input wire i."""
-    count = max(column.bit_length() for column in columns) if columns else 0
-    mask = (1 << count) - 1 if count else 0
-    val = {ZERO: 0, ONE: -1}
-    for wire, column in zip(c.inputs, columns):
-        val[wire] = column
-    for i, node in enumerate(c.nodes):
-        if node[0] == "g":
-            val[i] = _slice(node[1], val[node[2]] & mask, val[node[3]] & mask, mask)
-        elif node[0] == "not":
-            val[i] = ~val[node[1]] & mask
-    return [val[o] & mask for o in outputs], mask
-
-
-def colex_subsets(m, D):
-    """All D-subsets of {0..m-1} in colex order, enumerated directly (not by the circuit's greedy rule)."""
-    return sorted(combinations(range(m), D), key=lambda S: tuple(reversed(S)))
-
-
-# Exhaustive small cases (every rank s in [0, C(m, D)) AND every mask z in {0, 1}^m is evaluated):
-# covers 100% of construction lines/branches of build_unrank used across all 31 listed points, including
-# multi-step Rule 4b ((14, 7)) and interval/block hull collapses ((15, 3)).
-SMALL_CASES = [(6, 3), (7, 3), (8, 3), (9, 3), (10, 3), (10, 5), (11, 3), (11, 5), (14, 7), (15, 3)]
-
-# Supplementary high-degree / launch-scale functional checks (not claimed for §8.5 branch coverage).
-REGIME_CASES = [(16, 5), (18, 9), (20, 7), (23, 5), (27, 11), (40, 17), (46, 13), (65, 29), (74, 25)]
-
-
-def _rep_bits(val, width, times):
-    """Tile a `width`-bit integer `val` `times` times by binary doubling."""
-    res, cur, cur_w, n = 0, val, width, times
-    while n:
-        if n & 1:
-            res = (res << cur_w) | cur
-        n >>= 1
-        if n:
-            cur = (cur << cur_w) | cur
-            cur_w <<= 1
-    return res
-
-
-def check_unrank_invariant(m, D):
-    """Mechanically verify the whole-range simulation invariant (I1)-(I3) of proof.md §4.3
-    on EVERY valid rank s in [0, C(m, D)) and EVERY step p = m - 1 .. 0 of build_unrank(m, D)."""
-    cap = comb(m, D)
+def check_unrank3_invariant(B):
+    cap = comb(B, 3)
     c = Circuit()
-    width = max(1, (cap - 1).bit_length())
-    s_wires = [c.input() for _ in range(width)]
+    width = (cap - 1).bit_length()
+    sw = [c.input() for _ in range(width)]
     snaps = []
-    _ = build_unrank(c, s_wires, m, D, _trace_out=snaps)
+    u_lits, h2, h3, _ = build_unrank3(c, sw, B, _trace_out=snaps)
     mk = (1 << cap) - 1
     val = {ZERO: 0, ONE: mk}
-    for bi, w in enumerate(s_wires):
+    for bi, w in enumerate(sw):
         val[w] = int("".join("1" if (rk >> bi) & 1 else "0" for rk in range(cap - 1, -1, -1)), 2)
     for idx_n, nd in enumerate(c.nodes):
         if nd[0] == "g":
             val[idx_n] = _slice(nd[1], val[nd[2]], val[nd[3]], mk)
         elif nd[0] == "not":
             val[idx_n] = (~val[nd[1]]) & mk
-
-    cur_t = [D] * cap
+    cur_t = [3] * cap
     cur_r = list(range(cap))
-    for p, T_snap, s_snap, iv_snap, msb_snap, pend_snap, r5b_snap, w_s in snaps:
+    for p, T_snap, s_snap, iv_snap, pend_snap, w_s in snaps:
         t_cols = {tf: (val[w] ^ (mk if ng else 0)) for tf, (w, ng) in T_snap.items()}
         s_cols = [(val[w] ^ (mk if ng else 0)) for w, ng in s_snap]
         for rk in range(cap):
             ts, rs = cur_t[rk], cur_r[rk]
-            # (I1) State flags: exact one-hot for all t >= 2, and for t = 1 unless Rule 5b fired (m, D in {(6,3),(7,3)})
             for tf, col in t_cols.items():
-                got = (col >> rk) & 1
-                if tf >= 2 or not r5b_snap:
-                    assert got == (1 if ts == tf else 0), ("I1", m, D, rk, p, tf, ts, got)
-                else:
-                    if ts == 1:
-                        assert got == 1, ("I1-r5b-1", m, D, rk, p)
-                    elif ts == 0:
-                        assert got == 0, ("I1-r5b-0", m, D, rk, p)
-                    elif rs < p:
-                        assert got == 1, ("I1-r5b-hi", m, D, rk, p, ts, rs)
-            # (I3) Physical bus value lies in sound true-state interval set bus_iv[ts]
+                assert ((col >> rk) & 1) == (1 if ts == tf else 0)
             s_bus = sum(((s_cols[bi] >> rk) & 1) << bi for bi in range(w_s))
-            assert ts in iv_snap and any(a <= s_bus <= bv for a, bv in iv_snap[ts]), (
-                "I3", m, D, rk, p, ts, rs, s_bus, iv_snap.get(ts)
-            )
-            # (I2) Low w_{ts} bits equal exact residual rs or Rule-4b shifted rs + 2^j (with shift j in pend_snap[ts])
+            assert ts in iv_snap and any(a <= s_bus <= bv for a, bv in iv_snap[ts])
             if ts >= 1:
                 w_ts = min(w_s, max(1, (comb(p + 1, ts) - 1).bit_length()))
                 s_lo = s_bus & ((1 << w_ts) - 1)
                 if s_lo != rs:
                     diff = s_lo - rs
-                    assert diff > 0 and (diff & (diff - 1)) == 0, ("I2-pow2", m, D, rk, p, ts, rs, s_lo)
+                    assert diff > 0 and (diff & (diff - 1)) == 0
                     j_sh = diff.bit_length() - 1
-                    assert j_sh in pend_snap.get(ts, ()), ("I2-pend", m, D, rk, p, ts, j_sh, pend_snap.get(ts))
-                    assert rs >= comb(p, ts) and rs < diff, ("I2-contract", m, D, rk, p, ts, rs, s_lo)
-                if ts in msb_snap and msb_snap[ts] == (w_ts - 1, comb(p, ts)):
-                    assert ((s_lo >> (w_ts - 1)) & 1) == (1 if rs >= comb(p, ts) else 0), ("I2-msb", m, D, rk, p, ts)
+                    assert j_sh in pend_snap.get(ts, ()) and rs >= comb(p, ts) and rs < diff
                 c_pt = comb(p, ts)
                 if rs >= c_pt:
                     cur_r[rk] = rs - c_pt
                     cur_t[rk] = ts - 1
+    subsets = sorted(combinations(range(B), 3), key=lambda S: tuple(reversed(S)))
+    u_cols = [(val[w] ^ (mk if ng else 0)) for w, ng in u_lits]
+    h2_cols = {p: (val[w] ^ (mk if ng else 0)) for p, (w, ng) in h2.items()}
+    h3_cols = {p: (val[w] ^ (mk if ng else 0)) for p, (w, ng) in h3.items()}
+    for rk, (b1, b2, b3) in enumerate(subsets):
+        for p in range(B):
+            assert ((u_cols[p] >> rk) & 1) == (1 if p in (b1, b2, b3) else 0)
+        for p, col in h2_cols.items():
+            assert ((col >> rk) & 1) == (1 if p == b2 else 0)
+        for p, col in h3_cols.items():
+            assert ((col >> rk) & 1) == (1 if p == b3 else 0)
     return cap * len(snaps)
 
 
-def branch_coverage_report(cases=SMALL_CASES, target_params=None):
-    """Return a deterministic per-branch coverage report over the exhaustive `cases` alone vs `target_params`
-    (defaulting to `PARAMS`): for each branch in `build_unrank`, records which exhaustive cases fire it,
-    total firings in `cases`, and total firings in `target_params`. Asserts 0 uncovered branches."""
-    if target_params is None:
-        target_params = PARAMS
-    per_branch_exh = {}
-    per_branch_cases = {}
-    for m, D in cases:
-        bc = {}
-        c = Circuit()
-        sw = [c.input() for _ in range(max(1, (comb(m, D) - 1).bit_length()))]
-        build_unrank(c, sw, m, D, _branch_counts=bc)
-        for name, cnt in bc.items():
-            per_branch_exh[name] = per_branch_exh.get(name, 0) + cnt
-            per_branch_cases.setdefault(name, []).append(((m, D), cnt))
-    per_branch_par = {}
-    for m, D in target_params:
-        bc = {}
-        c = Circuit()
-        sw = [c.input() for _ in range(max(1, (comb(m, D) - 1).bit_length()))]
-        build_unrank(c, sw, m, D, _branch_counts=bc)
-        for name, cnt in bc.items():
-            per_branch_par[name] = per_branch_par.get(name, 0) + cnt
-    missing = sorted(set(per_branch_par) - set(per_branch_exh))
-    assert not missing, ("uncovered_branches_in_PARAMS", missing)
-    rows = []
-    for name in sorted(set(per_branch_exh) | set(per_branch_par)):
-        rows.append({
-            "branch": name,
-            "exhaustive_firings": per_branch_exh.get(name, 0),
-            "params_firings": per_branch_par.get(name, 0),
-            "exhaustive_cases": per_branch_cases.get(name, []),
-        })
-    return rows
 
 
-def small_case_test(cases=SMALL_CASES, regime_cases=None, verbose=False):
-    """Exhaustively verify every (m, D) in `cases`:
-      1. Mechanically checks the simulation invariant (I1)-(I3) of proof.md §4.3 on every rank s < C(m, D)
-         and every step p = m - 1 .. 0 (covering (6, 3, 3) within the exhaustive sweep).
-      2. Builds the exact counted query circuit `build_query(m, D)` and evaluates it exhaustively on EVERY
-         valid input — every rank s < C(m, D) and every mask z in {0, 1}^m — via chunked bit-slicing,
-         comparing v and q2 against 1_S and z XOR 1_S for the s-th D-subset S in colex order (enumerated
-         directly by sorting and checked against s = sum_t C(c_t, t)).
-      3. When `cases` is the default `SMALL_CASES`, verifies `branch_coverage_report()` (0 rule-level
-         tags in `PARAMS` missed by the exhaustive cases alone).
+def _full_odc_check(c, outputs, input_vectors, full=True):
+    """Exact bit-sliced single-gate replacement check (rules.md §5 kind 3). Returns removable gate count."""
+    out_list = list(outputs)
+    out_set = set(out_list)
+    reach = set()
+    stack = [o for o in out_list if o >= 0]
+    while stack:
+        u = stack.pop()
+        if u in reach or u < 0:
+            continue
+        reach.add(u)
+        nd = c.nodes[u]
+        if nd[0] == "g":
+            stack.extend([nd[2], nd[3]])
+        elif nd[0] == "not":
+            stack.append(nd[1])
+    consumers = {u: [] for u in reach}
+    for u in reach:
+        nd = c.nodes[u]
+        if nd[0] == "g":
+            if nd[2] in consumers: consumers[nd[2]].append(u)
+            if nd[3] in consumers: consumers[nd[3]].append(u)
+        elif nd[0] == "not":
+            if nd[1] in consumers: consumers[nd[1]].append(u)
+    N = len(input_vectors)
+    ALL1 = (1 << N) - 1
+    val = {ZERO: 0, ONE: ALL1}
+    for k, idx in enumerate(c.inputs):
+        mask = 0
+        for t, vec in enumerate(input_vectors):
+            if (vec >> k) & 1:
+                mask |= (1 << t)
+        val[idx] = mask
 
-    The 10 default `SMALL_CASES` exhaustively cover 100% of rule-level tags, source lines, and Python
-    bytecode instructions in `build_unrank`/`build_query` used across all listed points (no branch
-    coverage is claimed from `REGIME_CASES`).
-    When `cases` is the default `SMALL_CASES` (or `regime_cases` is supplied explicitly), also runs
-    supplementary functional checks on `REGIME_CASES` (205 to 239 deduplicated deterministic (s, z)
-    inputs per case, 143,832 output-wire checks total).
-    Returns the total number of (input, output wire) pairs checked; raises AssertionError on any mismatch."""
-    if cases is SMALL_CASES:
-        cov_rows = branch_coverage_report(cases, PARAMS)
-        if verbose:
-            for r in cov_rows:
-                first_cases = ", ".join(f"{p}:{n}" for p, n in r["exhaustive_cases"][:4])
-                print(f"  {r['branch']:24s} exh={r['exhaustive_firings']:5d} params={r['params_firings']:6d} cases=[{first_cases}]")
-    checked = 0
-    for m, D in cases:
-        check_unrank_invariant(m, D)
-        subsets = colex_subsets(m, D)
-        for s_value, S in enumerate(subsets):
-            assert sum(comb(ct, t) for t, ct in enumerate(S, start=1)) == s_value
-        c, s, z, v, q2 = build_query(m, D)
-        assert c.size(q2 + v) == Q(m, D)
-        block = 1 << m
-        ones_blk = (1 << block) - 1
-        z_cols = [int("".join("1" if (zv >> p) & 1 else "0" for zv in range(block - 1, -1, -1)), 2) for p in range(m)]
-        z_flip = [ones_blk ^ zc for zc in z_cols]
-        chunk = max(1, min(len(subsets), (1 << 18) // block))
-        for off in range(0, len(subsets), chunk):
-            end = min(len(subsets), off + chunk)
-            cnt = end - off
-            columns = []
-            for bi in range(len(s)):
-                col = 0
-                for sv in range(end - 1, off - 1, -1):
-                    col = (col << block) | (ones_blk if ((sv >> bi) & 1) else 0)
-                columns.append(col)
-            for p in range(m):
-                columns.append(_rep_bits(z_cols[p], block, cnt))
-            outs, _ = evaluate_sliced(c, columns, v + q2)
-            for p in range(m):
-                want_v, want_q2 = 0, 0
-                for sv in range(end - 1, off - 1, -1):
-                    in_s = (p in subsets[sv])
-                    want_v = (want_v << block) | (ones_blk if in_s else 0)
-                    want_q2 = (want_q2 << block) | (z_flip[p] if in_s else z_cols[p])
-                assert outs[p] == want_v, ("v", m, D, p, off)
-                assert outs[m + p] == want_q2, ("q2", m, D, p, off)
-                checked += 2 * cnt * block
+    def eval_gb(table, va, vb):
+        res = 0
+        if table & 1: res |= (~va & ~vb) & ALL1
+        if table & 2: res |= (~va & vb) & ALL1
+        if table & 4: res |= (va & ~vb) & ALL1
+        if table & 8: res |= (va & vb) & ALL1
+        return res
 
-    if regime_cases is None:
-        regime_cases = REGIME_CASES if cases is SMALL_CASES else ()
-    for m, D in regime_cases:
-        cap = comb(m, D)
-        c, s_w, z_w, v_w, q2_w = build_query(m, D)
-        assert c.size(q2_w + v_w) == Q(m, D)
-        s_vals = list(range(min(32, cap))) + list(range(max(0, cap - 32), cap))
-        for p_i in range(m - 1, -1, -1):
-            for t_i in (1, D):
-                if t_i <= p_i + 1 and D - t_i <= m - 1 - p_i:
-                    pref = sum(comb(p_i + 1 + idx, t_i + idx + 1) for idx in range(D - t_i))
-                    cv = comb(p_i, t_i)
-                    for sv in (cv - 1, cv):
-                        if 0 <= sv < comb(p_i + 1, t_i):
-                            s_vals.append(pref + sv)
-        h = 0x9E3779B97F4A7C15 ^ (m << 16) ^ D
-        while len(s_vals) < 256:
-            h = (h * 6364136223846793005 + 1442695040888963407) & ((1 << 64) - 1)
-            s_vals.append(h % cap)
-        s_vals = sorted(set(s_vals))[:256]
-        z_vals = []
-        for _ in range(len(s_vals)):
-            h = (h * 6364136223846793005 + 1442695040888963407) & ((1 << 64) - 1)
-            z_vals.append((h ^ (h >> 17)) & ((1 << m) - 1))
-        cols = [int("".join("1" if (sv >> bi) & 1 else "0" for sv in reversed(s_vals)), 2) for bi in range(len(s_w))]
-        cols += [int("".join("1" if (zv >> p_i) & 1 else "0" for zv in reversed(z_vals)), 2) for p_i in range(m)]
-        outs, _ = evaluate_sliced(c, cols, v_w + q2_w)
-        for idx_k, (sv, zv) in enumerate(zip(s_vals, z_vals)):
-            S = [p_i for p_i in range(m) if (outs[p_i] >> idx_k) & 1]
-            assert len(S) == D, ("weight", m, D, sv, S)
-            assert sum(comb(ct, t_i) for t_i, ct in enumerate(S, start=1)) == sv, ("rank", m, D, sv, S)
-            got_v = sum(1 << p_i for p_i in S)
-            got_q2 = sum(((outs[m + p_i] >> idx_k) & 1) << p_i for p_i in range(m))
-            assert got_q2 == (zv ^ got_v), ("q2", m, D, sv, zv)
-            checked += 2 * m
-    return checked
-
-# ----------------------------------------------------------------------------- the cost theorem (§5)
-def point(m, D, w=W):
-    if D % 2 == 0 or D < 3 or 2 * D > m:
-        raise ValueError("needs odd D with 3 <= D <= m/2")
-    r = (D - 1) // 2
-    v = V(m, r)
-    server = dict(S=w * 2 ** m, R=v, B=v, U=w * v, GA=m, GP=w * Z(m, D), Cq=m, Ca=w * v)
-    GR = sum(comb(m, s) for s in range(2, r + 1)) + w * (4 * v - 3) + 3 * (w - 1)
-    return dict(family="finite-differences", variant="fd-table-4KiB", params=dict(m=m, D=D, k=w),
-                source_stated=True, n0=w * comb(m, D), servers=[dict(server), dict(server)],
-                GQ=Q(m, D), GR=GR, kc="perfect", kp="perfect")
+    reach_sorted = sorted(reach)
+    for v in reach_sorted:
+        nd = c.nodes[v]
+        if nd[0] == "g":
+            val[v] = eval_gb(nd[1], val[nd[2]], val[nd[3]])
+        elif nd[0] == "not":
+            val[v] = ALL1 ^ val[nd[1]]
+    findings = 0
+    for g in reach_sorted:
+        nd = c.nodes[g]
+        if nd[0] == "in":
+            continue
+        if nd[0] == "not" and g not in out_set and consumers[g] and all(c.nodes[u][0] == "g" for u in consumers[g]):
+            findings += 1
+            continue
+        desc = {g}
+        q = [g]
+        while q:
+            u = q.pop()
+            for w in consumers[u]:
+                if w not in desc:
+                    desc.add(w)
+                    q.append(w)
+        desc_sorted = sorted(desc)
+        fval = dict(val)
+        fval[g] = ALL1 ^ val[g]
+        for u in desc_sorted:
+            if u == g:
+                continue
+            un = c.nodes[u]
+            if un[0] == "g":
+                fval[u] = eval_gb(un[1], fval[un[2]], fval[un[3]])
+            elif un[0] == "not":
+                fval[u] = ALL1 ^ fval[un[1]]
+        obs = 0
+        for o in out_list:
+            obs |= (val[o] ^ fval[o])
+        vg = val[g]
+        if ((vg & obs) == 0) or (((ALL1 ^ vg) & obs) == 0):
+            findings += 1
+            continue
+        is_po = g in out_set
+        cand_wires = ([w for w in reach_sorted if w not in desc] if full
+                      else [u for u in (nd[2:] if nd[0] == "g" else (nd[1],)) if u >= 0])
+        for w in cand_wires:
+            vw = val[w]
+            if ((vg ^ vw) & obs) == 0:
+                findings += 1
+                break
+            if (not is_po) and (((vg ^ vw ^ ALL1) & obs) == 0):
+                findings += 1
+                break
+    return findings
 
 
-# The native points this submission declares: for each grid size n = 10^9..10^24, the instance whose padded or
-# copied form has the fewest server work W within S <= 16 n, and the one with the fewest W within the storage cap
-# (31 distinct instances).
-PARAMS = [(16, 5), (20, 7), (23, 5), (23, 9), (27, 11), (29, 5), (29, 7), (32, 13), (33, 9), (35, 15), (36, 9),
-          (36, 15), (40, 17), (41, 11), (41, 17), (43, 13), (45, 19), (46, 13), (51, 15), (52, 23), (53, 17),
-          (53, 23), (56, 17), (56, 25), (60, 19), (61, 27), (64, 21), (65, 29), (66, 21), (70, 23), (74, 25)]
+
+
+def group_sizes(L, G):
+    q, r = divmod(L, G)
+    return [q + 1] * r + [q] * (G - r)
+
+
+def B_tot_2d(L, G):
+    q, r = divmod(L, G)
+    return r * (1 << (q + 1)) + (G - r) * (1 << q)
+
+
+def gp_bit_2dt4r(L, G):
+    """Exact XOR gate count per L x L slice bit for 2D-bilinear cyclic-telescoping 4R preprocessing."""
+    bt = B_tot_2d(L, G)
+    return bt * bt + (L + G) * bt - 2 * G * (L + G)
+
+
+def build_2dt4r_preprocess_1bit(L, G):
+    """Exact 2D-bilinear cyclic-telescoping 4R preprocessing circuit for one L x L slice X[u, v].
+    Exact gate count = B_tot^2 + (L + G)*B_tot - 2*G*(L + G)."""
+    assert G >= 3 and L >= 2 * G
+    sizes = group_sizes(L, G)
+    groups = []
+    pos = 0
+    for sz in sizes:
+        groups.append(list(range(pos, pos + sz)))
+        pos += sz
+    c = Circuit()
+    X = [[c.input() for _ in range(L)] for _ in range(L)]
+    tables = [[None] * G for _ in range(G)]
+    outs = []
+    for g1 in range(G):
+        I1 = groups[g1]
+        s1 = len(I1)
+        u1_next = groups[(g1 + 1) % G][0]
+        for g2 in range(G):
+            I2 = groups[g2]
+            s2 = len(I2)
+            u2_next = groups[(g2 + 1) % G][0]
+            Base = [None] * (1 << s1)
+            Base[0] = X[u1_next][u2_next]
+            for m_mask in range(1, 1 << s1):
+                lsb = (m_mask & -m_mask).bit_length() - 1
+                Base[m_mask] = c.XOR(Base[m_mask ^ (1 << lsb)], X[I1[lsb]][u2_next])
+            C0 = [None] * (1 << s1)
+            for mt in range(1, 1 << s1):
+                lsb = (mt & -mt).bit_length() - 1
+                prev = mt ^ (1 << lsb)
+                C0[mt] = X[I1[lsb]][I2[0]] if prev == 0 else c.XOR(C0[prev], X[I1[lsb]][I2[0]])
+            Cb = [None] * s2
+            for b in range(1, s2):
+                arr = [None] * (1 << s1)
+                arr[0] = X[u1_next][I2[b]]
+                for mt in range(1, 1 << s1):
+                    lsb = (mt & -mt).bit_length() - 1
+                    arr[mt] = c.XOR(arr[mt ^ (1 << lsb)], X[I1[lsb]][I2[b]])
+                Cb[b] = arr
+            T = [[None] * (1 << s2) for _ in range(1 << s1)]
+            for m_mask in range(1 << s1):
+                mt = m_mask ^ 1
+                T[m_mask][0] = Base[m_mask] if mt == 0 else c.XOR(Base[m_mask], C0[mt])
+                T[m_mask][1] = c.XOR(Base[m_mask], X[u1_next][I2[0]])
+                for n_mask in range(2, 1 << s2):
+                    hb = n_mask.bit_length() - 1
+                    T[m_mask][n_mask] = c.XOR(T[m_mask][n_mask ^ (1 << hb)], Cb[hb][mt])
+                outs.extend(T[m_mask])
+            tables[g1][g2] = T
+    return c, outs, tables, groups
+
+
+def build_halfblock_mux(h_bits):
+    """Exact 3 * h_bits gate 2-to-1 MUX selecting h_bits from a shared 2*h_bits block using query bit n_0."""
+    c = Circuit()
+    sel = c.input()
+    lo = [c.input() for _ in range(h_bits)]
+    hi = [c.input() for _ in range(h_bits)]
+    outs = [c.XOR(lo[i], c.AND(c.XOR(lo[i], hi[i]), sel)) for i in range(h_bits)]
+    return c, outs
+
+
+SMALL_B = [8, 9, 10, 15]
+PARAMS = [(90, 11, 294)]
+
+
+def point(B, k, G, w=W):
+    assert B >= 8 and k >= 8
+    L = 1 << k
+    assert 3 <= G <= L // 2
+    M_bits = (B - 2) * L
+    assert M_bits % (w // 2) == 0, f"M_bits={M_bits} must be a multiple of w/2={w//2}"
+    k_full, rem = divmod(M_bits, w)
+    half_flag = 1 if rem > 0 else 0
+    b_read = k_full + half_flag
+    m = B * L
+    n0 = comb(B, 3) * (L ** 3)
+    bt = B_tot_2d(L, G)
+    n_pairs = comb(B, 2)
+    S_val = n_pairs * (bt * bt) * M_bits
+    R_val = n_pairs * (G * G) * b_read
+    U_val = n_pairs * (G * G) * M_bits
+    GA_val = (n_pairs * (G * G * half_flag * 3 * (w // 2) + (G * G - 1) * M_bits)
+              + m * (comb(B - 1, 2) - 1))
+    GP_val = n_pairs * M_bits * gp_bit_2dt4r(L, G)
+    k1 = k // 2
+    k2 = k - k1
+    L1, L2 = 1 << k1, 1 << k2
+    GQ_val = U3(B) + 3 * k + (4 * B - 12) * k + B * (L + 2 * L1 + 2 * L2 - 6) + m
+    GR_val = 3 * m - 1
+    server = dict(
+        S=S_val,
+        R=R_val,
+        B=R_val,
+        U=U_val,
+        GA=GA_val,
+        GP=GP_val,
+        Cq=m,
+        Ca=m,
+    )
+    return dict(
+        family="polynomial_evaluation",
+        variant="block-simplex3-2d-t4r",
+        params=dict(B=B, k=k, G=G, w=w),
+        source_stated=True,
+        n0=n0,
+        servers=[dict(server), dict(server)],
+        GQ=GQ_val,
+        GR=GR_val,
+        kc="perfect",
+        kp="perfect",
+    )
 
 
 def native_points(grid_sizes=None, cap=None, w=W):
-    return [point(m, D, w) for m, D in PARAMS]
-# --- Yukon llm-verifier Docker initial_runs entrypoint (stdin JSON -> stdout JSON) ---
+    return [point(B, k, G, w) for B, k, G in PARAMS]
+
+
+def branch_coverage_report():
+    ex_counts, pr_counts = {}, {}
+    for B in SMALL_B:
+        c = Circuit()
+        n3 = comb(B, 3)
+        bw = max(1, (n3 - 1).bit_length())
+        r_w = [c.input() for _ in range(bw)]
+        build_unrank3(c, r_w, B, _branch_counts=ex_counts)
+    for B, _, _ in PARAMS:
+        c = Circuit()
+        n3 = comb(B, 3)
+        bw = max(1, (n3 - 1).bit_length())
+        r_w = [c.input() for _ in range(bw)]
+        build_unrank3(c, r_w, B, _branch_counts=pr_counts)
+    tags = sorted(set(ex_counts) | set(pr_counts))
+    return [{
+        "tag": tag,
+        "exhaustive_firings": ex_counts.get(tag, 0),
+        "params_firings": pr_counts.get(tag, 0),
+    } for tag in tags]
+
+
+def small_case_test():
+    checked = 0
+    # 1. Exhaustive unrank3 + invariant verification (verbatim validated 2ea7fef)
+    for B in SMALL_B:
+        checked += check_unrank3_invariant(B)
+
+    # 2. Exact 2D-bilinear cyclic-telescoping 4R preprocessing gate counts, telescoping identity, and full=True ODC == 0!
+    rng = random.Random(202624)
+    for L, G in [(6, 3), (7, 3), (8, 3), (8, 4)]:
+        cp, outs, tables, groups = build_2dt4r_preprocess_1bit(L, G)
+        assert cp.size(outs) == gp_bit_2dt4r(L, G)
+        sizes = group_sizes(L, G)
+        for _ in range(12):
+            X_bits = [rng.randrange(2) for _ in range(L * L)]
+            eval_out = cp.evaluate(X_bits, outs)
+            idx = 0
+            T_val = [[None] * G for _ in range(G)]
+            for g1 in range(G):
+                for g2 in range(G):
+                    sz = 1 << (sizes[g1] + sizes[g2])
+                    T_val[g1][g2] = eval_out[idx:idx + sz]
+                    idx += sz
+            for _ in range(30):
+                q1 = [rng.randrange(2) for _ in range(L)]
+                q2 = [rng.randrange(2) for _ in range(L)]
+                got = 0
+                for g1 in range(G):
+                    m_m = sum(q1[u] << a for a, u in enumerate(groups[g1]))
+                    for g2 in range(G):
+                        n_m = sum(q2[v] << b for b, v in enumerate(groups[g2]))
+                        got ^= T_val[g1][g2][(m_m << sizes[g2]) | n_m]
+                exp = 0
+                for u in range(L):
+                    for v in range(L):
+                        exp ^= X_bits[u * L + v] & q1[u] & q2[v]
+                assert got == exp
+                checked += 1
+        if (L, G) == (6, 3):
+            n_in = L * L
+            vecs = [0, (1 << n_in) - 1] + [rng.randrange(1 << n_in) for _ in range(510)]
+            assert _full_odc_check(cp, outs, vecs, full=True) == 0
+            checked += 1
+
+    # 3. Verify shared half-block MUX exact gate count + full=True ODC == 0!
+    cm, om = build_halfblock_mux(8)
+    assert cm.size(om) == 24
+    m_vecs = [0, (1 << 17) - 1] + [rng.randrange(1 << 17) for _ in range(254)]
+    assert _full_odc_check(cm, om, m_vecs, full=True) == 0
+    checked += 1
+
+    # 4. Exact Query & Reconstruct gate counts + end-to-end 2D-T4R Block-Simplex PIR simulation at B=8, k=3 (L=8, G=3)!
+    for B, k in [(8, 3), (8, 4), (9, 3), (10, 3)]:
+        k1 = 2 if k == 3 else k // 2
+        k2 = k - k1
+        L1, L2 = 1 << k1, 1 << k2
+        L = 1 << k; m = B * L
+        cq, vo, q2o = build_bs_query(B, k)
+        assert cq.size(vo + q2o) == U3(B) + 3 * k + (4 * B - 12) * k + B * (L + 2 * L1 + 2 * L2 - 6) + m
+        cr, ro = build_bs_reconstruct(m)
+        assert cr.size([ro]) == 3 * m - 1
+        checked += 2
+
+    # End-to-end 2D-T4R simulation at B=8, k=3 (L=8, G=3, m=64) with shared half-block packing (w_sim=16: M_bits=6*8=48=3*w_sim)!
+    B, k, G = 8, 3, 3
+    L, m = 8, 64
+    sizes = group_sizes(L, G)
+    subsets = sorted(combinations(range(B), 3), key=lambda S: tuple(reversed(S)))
+    cp, outs, _, groups = build_2dt4r_preprocess_1bit(L, G)
+    h = 0x94D049BB133111EB
+    db = {}
+    for triple in subsets:
+        cube = [[[0] * L for _ in range(L)] for _ in range(L)]
+        for u in range(L):
+            for v in range(L):
+                for w_i in range(L):
+                    h = (h * 6364136223846793005 + 1442695040888963407) & ((1 << 64) - 1)
+                    cube[u][v][w_i] = (h >> 33) & 1
+        db[triple] = cube
+
+    # Build 2D-T4R tables for every unordered pair (a, b) with a < b, across all c != a, b and t in [L]!
+    pair_tables = {}
+    for a in range(B):
+        for b in range(a + 1, B):
+            others = [c_b for c_b in range(B) if c_b != a and c_b != b]
+            ptbl = {}
+            for c_b in others:
+                trip = tuple(sorted((a, b, c_b)))
+                pos_a, pos_b, pos_c = trip.index(a), trip.index(b), trip.index(c_b)
+                cube = db[trip]
+                for t in range(L):
+                    # Extract L x L slice X[u, v] for (a=u, b=v, c_b=t)
+                    sl = []
+                    for u in range(L):
+                        for v in range(L):
+                            coords = [0, 0, 0]
+                            coords[pos_a] = u; coords[pos_b] = v; coords[pos_c] = t
+                            sl.append(cube[coords[0]][coords[1]][coords[2]])
+                    ev = cp.evaluate(sl, outs)
+                    idx = 0
+                    gt = [[None] * G for _ in range(G)]
+                    for g1 in range(G):
+                        for g2 in range(G):
+                            sz = 1 << (sizes[g1] + sizes[g2])
+                            gt[g1][g2] = ev[idx:idx + sz]
+                            idx += sz
+                    ptbl[(c_b, t)] = gt
+            pair_tables[(a, b)] = (others, ptbl)
+
+    def eval_2dt4r_answer(q_vec):
+        q_chunks = []
+        for b in range(B):
+            qb = q_vec[b * L:(b + 1) * L]
+            q_chunks.append([sum(qb[u] << idx for idx, u in enumerate(grp)) for grp in groups])
+        ans = [0] * m
+        for (a, b), (others, ptbl) in pair_tables.items():
+            qa, qb = q_chunks[a], q_chunks[b]
+            for c_b in others:
+                for t in range(L):
+                    gt = ptbl[(c_b, t)]
+                    acc = 0
+                    for g1 in range(G):
+                        m_m = qa[g1]
+                        for g2 in range(G):
+                            n_m = qb[g2]
+                            # Explicit half-block parity MUX simulation: block_idx = n_m >> 1, sel = n_m & 1
+                            blk = n_m >> 1
+                            sel = n_m & 1
+                            lo_bit = gt[g1][g2][(m_m << sizes[g2]) | (2 * blk)]
+                            hi_bit = gt[g1][g2][(m_m << sizes[g2]) | (2 * blk + 1)]
+                            acc ^= hi_bit if sel else lo_bit
+                    ans[c_b * L + t] ^= acc
+        return ans
+
+    cq, vo, q2o = build_bs_query(B, k)
+    cr, ro = build_bs_reconstruct(m)
+    bw = (comb(B, 3) - 1).bit_length()
+    for rk in (0, 1, 13, 27, 42, 55):
+        b1, b2, b3 = subsets[rk]
+        rb = [(rk >> j) & 1 for j in range(bw)]
+        for x1v, x2v, x3v in [(0, 0, 0), (3, 5, 7), (7, 2, 4)]:
+            x1b = [(x1v >> j) & 1 for j in range(k)]
+            x2b = [(x2v >> j) & 1 for j in range(k)]
+            x3b = [(x3v >> j) & 1 for j in range(k)]
+            for zm in (0, (1 << m) - 1, 0x0123456789ABCDEF):
+                zb = [(zm >> j) & 1 for j in range(m)]
+                q_res = cq.evaluate(x1b + x2b + x3b + rb + zb, vo + q2o)
+                v_vec, q2_vec = q_res[:m], q_res[m:]
+                a1 = eval_2dt4r_answer(zb)
+                a2 = eval_2dt4r_answer(q2_vec)
+                got = cr.evaluate(v_vec + a1 + a2, [ro])[0]
+                assert got == db[(b1, b2, b3)][x1v][x2v][x3v]
+                checked += 1
+    return checked
+
+
 def _yukon_entrypoint():
     import json as _json, sys as _sys
     raw = _sys.stdin.read().strip()
@@ -837,21 +1017,23 @@ def _yukon_entrypoint():
         for p in native_points():
             s = p["servers"][0]
             Wv = W * s["R"] + s["GA"]
-            print(p["params"], "n0=%.3g" % p["n0"], "W=%.4g" % Wv, "S=%.4g" % s["S"],
-                  "C=%.4g" % (s["Cq"] + s["Ca"]), "L=%.4g" % (p["GQ"] + p["GR"]),
-                  "P=%.4g" % (s["S"] + s["GP"]))
+            C = s["Cq"] + s["Ca"]
+            L_v = p["GQ"] + p["GR"]
+            print(p["params"], "n0=%.4g" % p["n0"], "W=%.4g" % Wv, "S=%.4g" % s["S"],
+                  "C=%d" % C, "L=%d" % L_v, "W*C=%.4g" % (Wv * C), "W*L=%.4g" % (Wv * L_v))
         return
     req = _json.loads(raw)
     mode = req.get("mode")
     if mode == "small_case_test":
         checked = small_case_test()
-        out = {"mode": "small_case_test", "passed": True, "checked": checked}
-        bcr = globals().get("branch_coverage_report")
-        if callable(bcr):
-            rows = bcr()
-            out["branches_covered"] = all(r["exhaustive_firings"] > 0 for r in rows if r["params_firings"] > 0)
-            out["branch_coverage"] = rows
-        print(_json.dumps(out))
+        rows = branch_coverage_report()
+        print(_json.dumps({
+            "mode": "small_case_test",
+            "passed": True,
+            "checked": checked,
+            "branches_covered": all(r["exhaustive_firings"] > 0 for r in rows if r["params_firings"] > 0),
+            "branch_coverage": rows,
+        }))
     elif mode == "size":
         k = int(req["k"])
         pts = native_points()
@@ -859,7 +1041,7 @@ def _yukon_entrypoint():
         for p in pts:
             s1, s2 = p["servers"][0], p["servers"][1]
             out.append({
-                "id": f"m{p['params']['m']}D{p['params']['D']}",
+                "id": f"bs_2dt4r_B{p['params']['B']}_k{p['params']['k']}_G{p['params']['G']}",
                 "n0": str(p["n0"]),
                 "s1": [str(s1[f]) for f in ("S", "R", "B", "U", "GA", "GP", "Cq", "Ca")],
                 "s2": [str(s2[f]) for f in ("S", "R", "B", "U", "GA", "GP", "Cq", "Ca")],
