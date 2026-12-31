@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "title": "Starter: Finite-difference two-server PIR (4 KiB records) at n = 10^15",
+  "title": "Clique-Pruned (K_90 \\ K_18) Mixed-Block Fixed-Half 2D-T4R Block-Simplex (Global W*C = 4.7424e+19 & W*L = 1.2115e+20 Records) at n = 10^15",
   "claims": [
     {
-      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py.",
+      "statement": "The Clique-Pruned (K_90 \\ K_18) Mixed-Block Fixed-Half Paired-Group 2D-T4R Block-Simplex degree-3 native point bs_2dt4r_k18_B90_k11_K18_A84_G293_292 (B = 90, k = 11, K = 18, A = 84 at G0 = 293, 6 at G1 = 292) of proof.md is perfectly correct and perfectly one-server private, and its exact per-server quantities and client gate counts match proof.md and costs.py.",
       "evidence": [
         "proof.md",
         "costs.py"
@@ -14,59 +14,59 @@
         "size": "1e15",
         "kind": "theorem",
         "data": {
-          "family": "finite-differences",
-          "variant": "fd-table-4KiB",
-          "params": "integer m, odd integer D, 3 <= D <= m/2, k = 32768",
-          "costs_sha256": "200dd6a9032225ddcfc536803858e793dc9aa6f5ea5b6c5fcd628e9ea6b87b70",
+          "family": "polynomial_evaluation",
+          "variant": "block-simplex3-2d-t4r-k18",
+          "params": "B=90, k=11 (L=2048), K=18 (K_90\\K_18), A=84 (G0=293) + 6 (G1=292), w=32768",
+          "costs_sha256": "6a80b5912b9f7b6e30534246447b7a7cced5c7a681c3a82f9e5ddb41b2afffc1",
           "headline_point": {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "bs_2dt4r_k18_B90_k11_K18_A84_G293_292",
+            "n0": "1002136129241088",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "999964896034553856",
+              "2048877891",
+              "2048877891",
+              "61506961145856",
+              "61506960961536",
+              "1043103380725638400",
+              "184320",
+              "184320"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "999964896034553856",
+              "2048877891",
+              "2048877891",
+              "61506961145856",
+              "61506960961536",
+              "1043103380725638400",
+              "184320",
+              "184320"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "388791",
+            "gr": "552959",
             "kc": "p",
             "kp": "p"
           },
           "conversion": {
             "kind": "pad",
-            "x": "m43D13",
+            "x": "bs_2dt4r_k18_B90_k11_K18_A84_G293_292",
             "y": "",
             "a": "1",
             "b": "1"
           },
           "exact_scores": {
-            "W": "235790336043",
-            "S": "288230376151711744",
-            "C": "235790336043",
-            "L": "943168554760",
-            "P": "4009524281466683392"
+            "W": "128644591693824",
+            "S": "999964896034553856",
+            "C": "368640",
+            "L": "941750",
+            "P": "2043068276760192256"
           }
         }
       }
     },
     {
-      "statement": "Server work W = 235790336043 at n = 10^15 (pad of m43D13).",
+      "statement": "Server work W = 128644591693824 at n = 10^15 (bs_2dt4r_k18_B90_k11_K18_A84_G293_292, conversion = pad).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "128644591693824",
         "denominator": "1"
       },
       "evidence": [
@@ -75,9 +75,9 @@
       ]
     },
     {
-      "statement": "Per-server storage S = 288230376151711744 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server storage S = 999964896034553856 bits at n = 10^15 (bs_2dt4r_k18_B90_k11_K18_A84_G293_292, conversion = pad).",
       "score": {
-        "numerator": "288230376151711744",
+        "numerator": "999964896034553856",
         "denominator": "1"
       },
       "evidence": [
@@ -86,9 +86,9 @@
       ]
     },
     {
-      "statement": "Per-server communication C = 235790336043 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server communication C = 368640 bits at n = 10^15 (bs_2dt4r_k18_B90_k11_K18_A84_G293_292, conversion = pad).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "368640",
         "denominator": "1"
       },
       "evidence": [
@@ -97,9 +97,9 @@
       ]
     },
     {
-      "statement": "Client work L = 943168554760 gates at n = 10^15 (pad of m43D13).",
+      "statement": "Client work L = 941750 gates at n = 10^15 (bs_2dt4r_k18_B90_k11_K18_A84_G293_292, conversion = pad).",
       "score": {
-        "numerator": "943168554760",
+        "numerator": "941750",
         "denominator": "1"
       },
       "evidence": [
@@ -108,9 +108,9 @@
       ]
     },
     {
-      "statement": "Preprocessing P = 4009524281466683392 units at n = 10^15 (pad of m43D13).",
+      "statement": "Preprocessing work P = 2043068276760192256 at n = 10^15 (bs_2dt4r_k18_B90_k11_K18_A84_G293_292, conversion = pad).",
       "score": {
-        "numerator": "4009524281466683392",
+        "numerator": "2043068276760192256",
         "denominator": "1"
       },
       "evidence": [
@@ -123,7 +123,7 @@
     {
       "id": "run_costs",
       "source": "costs.py",
-      "purpose": "Run starter small_case_test() and emit declared native points in the Docker sandbox.",
+      "purpose": "Run small_case_test() and emit declared native points and nominated direct sums in the Docker sandbox.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -164,49 +164,49 @@
       "check": "depir_point",
       "inputs": {
         "k": 15,
-        "pts": [
-          {
-            "id": "m43D13",
-            "n0": "1198550160769024",
-            "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
-            ],
-            "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
-            ],
-            "gq": "15057",
-            "gr": "943168539703",
-            "kc": "p",
-            "kp": "p"
-          }
-        ],
         "conversion": {
           "kind": "pad",
-          "x": "m43D13",
+          "x": "bs_2dt4r_k18_B90_k11_K18_A84_G293_292",
           "y": "",
           "a": "1",
           "b": "1"
         },
+        "pts": [
+          {
+            "id": "bs_2dt4r_k18_B90_k11_K18_A84_G293_292",
+            "n0": "1002136129241088",
+            "s1": [
+              "999964896034553856",
+              "2048877891",
+              "2048877891",
+              "61506961145856",
+              "61506960961536",
+              "1043103380725638400",
+              "184320",
+              "184320"
+            ],
+            "s2": [
+              "999964896034553856",
+              "2048877891",
+              "2048877891",
+              "61506961145856",
+              "61506960961536",
+              "1043103380725638400",
+              "184320",
+              "184320"
+            ],
+            "gq": "388791",
+            "gr": "552959",
+            "kc": "p",
+            "kp": "p"
+          }
+        ],
         "claimed_scores": {
-          "W": "235790336043",
-          "S": "288230376151711744",
-          "C": "235790336043",
-          "L": "943168554760",
-          "P": "4009524281466683392"
+          "W": "128644591693824",
+          "S": "999964896034553856",
+          "C": "368640",
+          "L": "941750",
+          "P": "2043068276760192256"
         }
       }
     }
