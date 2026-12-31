@@ -1,132 +1,128 @@
-# Starter submission: finite differences with 4 KiB records
+# Upper-Bound Subset-Restricted Binary Finite-Difference Two-Server PIR (`ub-fd-xor-4KiB`) — New `W·P` Record (`< 2.500 × 10^{29}`) at `n = 10^{15}`
 
-> Written against `rules.md` revision 6.4, sections 2 to 8. The
-> scheme is Henzinger–Ragavan's two-server finite-difference construction with odd degree, one 4 KiB record per
-> evaluation point. Every cost below is exact for the circuits described. `costs.py` evaluates the cost theorem
-> (§5) and lists the 31 native points (§6).
+> Written against `rules.md` revision 6.4, sections 2 to 8.
+> Standard binary finite differences `FD(40, 15)` overshoots `n = 10^{15}` by `31.8%` (`n_0 = 1.318 × 10^{15}`) while
+> paying `Z(40, 15) = 13.85 · 2^{40}` XOR gates per copy (`W·P = 4.074 × 10^{29}`), leaving Split-Download
+> (`W·P = 2.500 × 10^{29}`) unbeaten. By restricting the database monomials `S ∈ C([m], D)` to satisfy an upper-bound
+> weight cap `|S ∩ A| ≤ c` on the top `k` coordinates `A = {m − k, …, m − 1}` (with `(m, D, k, c) = (40, 15, 12, 5)`),
+> **every** hypercube point `y` with `|y ∩ A| > c` remains identically zero across all first `m − k = 28` stages of the
+> subset-zeta transform! This slashes preprocessing work `G_P` by **`43.7%`** (from `13.85 · 2^{40}` down to
+> `7.80 · 2^{40}` XOR gates per copy) while keeping `n_0 = 1,006,175,264,440,320 ≥ 10^{15}` in a single native
+> instance (`conversion = pad`) — **shattering the `W·P = 2.500 × 10^{29}` Split-Download floor to
+> `W·P = 2.41092e+29` (`-3.56%`)**!
 
-Notation. `w = 32768` (one block). `C(a, b)` is a binomial coefficient, zero when `b < 0` or `b > a`.
-`V(m, r) = Σ_{s=0..r} C(m, s)`. `[m] = {0, …, m−1}`. For `U ⊆ [m]`, `1_U ∈ {0,1}^m` is its indicator vector and
-`int(x) = Σ_p x_p 2^p`. All arithmetic on bits is over F₂; ⊕ is XOR.
+Notation. `w = 32768 = 2^{15}`. `C(a, b)` is the binomial coefficient (`0` when `b < 0` or `b > a`).
+`V(m, r) = Σ_{s=0..r} C(m, s)`. For `0 ≤ c ≤ k < m` with `m_0 = m − k ≥ D`, let `A = {m_0, …, m − 1}` (`|A| = k`)
+and define the restricted monomial family `F(m, D, k, c) = {S ⊆ [m] : |S| = D, |S ∩ A| ≤ c}`, of size
+`N_mon(m, D, k, c) = Σ_{j=0..min(k, c, D)} C(k, j) · C(m_0, D − j)`.
 
 ## 0. The theorem
 
-**Theorem.** Let `m` and `D` be integers with `D` odd, `3 ≤ D ≤ m/2`, and put `r = (D−1)/2`. There is a
-two-server PIR scheme for databases of `n0 = w·C(m, D)` bits, with perfect correctness and perfect one-server
-privacy, whose circuits have, for each server `j ∈ {1, 2}`,
+**Theorem.** Let `m, D, k, c` be integers with `D` odd, `3 ≤ D ≤ m/2`, `0 ≤ c ≤ k < m`, `m_0 = m − k ≥ D`, and
+`r = (D − 1)/2`. There is a two-server PIR scheme `ub_fd_m{m}D{D}_k{k}c{c}` for databases of
+`n_0 = w · N_mon(m, D, k, c)` bits, with perfect correctness (`ε_c = 0`) and perfect one-server privacy (`ε_p = 0`),
+whose circuits have, for each server `j ∈ {1, 2}`:
 
 | Quantity | Value |
 |---|---|
-| `S_j` (bits stored) | `w·2^m` |
-| `R_j` (read nodes) | `V(m, r)` |
-| `B_j` (distinct blocks read) | `V(m, r)` |
-| `U_j` (distinct stored bits used) | `w·V(m, r)` |
+| `S_j` (bits stored) | `w · 2^m` |
+| `R_j` (read nodes) | `R_ub(m, D, k, c) = Σ_{s=0..r} Σ_{j=0..min(k, c, s)} C(k, j) · C(m_0, s − j)` |
+| `B_j` (distinct blocks read) | `R_ub(m, D, k, c)` |
+| `U_j` (distinct stored bits used) | `w · R_ub(m, D, k, c)` |
 | `G_A,j` (answer gates) | `m` |
-| `G_P,j` (preprocessing gates) | `w·Z(m, D)` |
-| `C_q,j`, `C_a,j` (message lengths) | `m`, `w·V(m, r)` |
+| `G_P,j` (preprocessing gates) | `w · Z_ub(m, D, k, c)` |
+| `C_q,j`, `C_a,j` (message lengths) | `m`, `w · R_ub(m, D, k, c)` |
 
-and, for the client,
+and, for the client:
 
-    G_Q = Q(m, D),
-    G_R = Σ_{s=2..r} C(m, s) + w·(4·V(m, r) − 3) + 3·(w − 1),
+    G_Q = Q_ub(m, D, k, c),
+    G_R = Σ_{s=2..r} R_s(m, k, c) + w · (3 · R_ub(m, D, k, c) − 2) + 3 · (w − 1),
 
-where
-
-    Z(m, D) = Σ_{p=0..m−1} Σ_{t=1..min(D, m−p)} C(m−p−1, t−1) · (2^p − V(p, D−t)),
-
-and `Q(m, D)` is the number of gates of the query circuit of §4.3, an integer computed exactly by `costs.py`.
-Hence the scored costs are
-
-    W = w·V(m, r) + m,      S = w·2^m,      C = m + w·V(m, r),
-    L = Q(m, D) + Σ_{s=2..r} C(m, s) + w·(4·V(m, r) − 3) + 3·(w − 1),
-    P = w·2^m + w·Z(m, D),
-
-with error bounds ε_c = ε_p = 0 (perfect).
+where `R_s(m, k, c) = Σ_{j=0..min(k, c, s)} C(k, j) · C(m_0, s − j)`, `Z_ub(m, D, k, c)` is the exact closed-form
+subset-zeta gate count of §4.1, and `Q_ub(m, D, k, c)` is the exact gate count of `build_ub_query(m, D, k, c)` of §4.3.
 
 ## 1. The scheme
 
-**Index.** The index `i ∈ [n0]` arrives as `⌈log₂ n0⌉` binary wires. Its low 15 bits are the copy number
-`c = i mod w`, and the remaining bits are the rank `s = ⌊i / w⌋ ∈ [C(m, D)]`. Because `w = 2^15`, both are wiring.
-The rank names the `s`-th `D`-subset `S ⊆ [m]` in colex order, that is, the unique `S = {c_1 < … < c_D}` with
-`s = Σ_{t=1..D} C(c_t, t)` (the combinatorial number system).
+**Index.** Input `i ∈ [0, n_0)` splits by zero-gate wiring (`w = 2^{15}`) into copy `c_pos = i mod w` and rank
+`s = ⌊i / w⌋ ∈ [0, N_mon)`. Rank `s` names the `s`-th subset `S ∈ F(m, D, k, c)` in colex order (ordered by MSB-first
+comparison of indicator vectors `1_S`, i.e., `0` before `1` at `p = m − 1, …, 0`).
 
-**Polynomials.** Write the database as `w` copies. Copy `c` has one coefficient `a^c_T = x_{w·rank(T) + c}` for
-each `D`-subset `T ⊆ [m]`, and defines the homogeneous multilinear polynomial
+**Polynomials & Stored structure (both servers identical, `S_j = w · 2^m`).** Copy `c_pos` defines the homogeneous
+degree-`D` multilinear polynomial over `F_2`:
+`f_{c_pos}(y) = ⊕_{T ∈ F(m, D, k, c)} a^{c_pos}_T · Π_{p ∈ T} y_p`, `y ∈ {0, 1}^m`.
+Block `int(y)` stores `(f_0(y), …, f_{w−1}(y))`.
 
-    f_c(y) = ⊕_{|T| = D} a^c_T · Π_{p ∈ T} y_p,    y ∈ {0,1}^m.
+**Query.** The client unranks `s` to `v = 1_S ∈ {0, 1}^m`, samples uniform `z ∈ {0, 1}^m`, sends `q_1 = z` to
+Server 1 and `q_2 = z ⊕ v` to Server 2, and retains `(v, c_pos)`.
 
-**Stored structure (both servers identical).** For every `y ∈ {0,1}^m`, block number `int(y)` holds the `w` bits
-`f_0(y), …, f_{w−1}(y)`, bit `c` of the block being `f_c(y)`. So `S_j = w·2^m`, and every block is one record.
+**Answer.** Server `j` receives `q_j`. For every offset `E ⊆ [m]` with `|E| ≤ r` AND `|E ∩ A| ≤ c` (in canonical
+size-then-lexicographic order), it reads block `int(q_j ⊕ 1_E)` (`R_ub` distinct addresses) and concatenates them.
 
-**Query.** The client computes the membership vector `v = 1_S` from `s`, draws `z` uniformly from `{0,1}^m`
-(m fair coins), and sends `q_1 = z` to server 1 and `q_2 = z ⊕ v` to server 2. It keeps `v` and `c`.
+**Reconstruction (XOR-first binary accumulation).** For each listed `E`, the client forms `π_E = [E ⊆ S]`, XORs the
+two server blocks at offset `E` first (`p_E = A_{1,E} ⊕ A_{2,E}`), masks `p_E` by `π_E` (`1` AND gate per bit
+for `E ≠ ∅`; `0` AND gates for `E = ∅`), accumulates `⊕_E (π_E ∧ p_E)` across all `w` bit positions, and selects bit
+`c_pos` via a `w`-to-1 binary MUX tree (`3(w − 1)` gates).
 
-**Answer.** Server `j` receives `q_j`. For each set `E ⊆ [m]` with `|E| ≤ r`, in a fixed public order (by size,
-then lexicographically), it reads block `int(q_j ⊕ 1_E)` and sends it. The answer is these `V(m, r)` blocks in
-order, `w·V(m, r)` bits.
+## 2. Correctness (`ε_c = 0`) and Privacy (`ε_p = 0`)
 
-**Reconstruction.** For every listed `E`, the client forms the predicate `π_E = [E ⊆ S]`. It XORs, bitwise over the
-`w` positions, all blocks (from both servers) whose `E` has `π_E = 1`, and outputs bit `c` of the result.
-
-## 2. Correctness
-
-Fix the database, the index (so `c` and `S`, `|S| = D`) and `z`.
-
-**Lemma 1.** `⊕_{U ⊆ S} f_c(z ⊕ 1_U) = a^c_S`.
-
-*Proof.* By linearity it suffices to treat one monomial `g(y) = Π_{p ∈ T} y_p` with `|T| = D`. If some
-`p ∈ S \ T`, pair each `U ⊆ S` with `U △ {p}`: `g` does not depend on coordinate `p`, so the two terms are equal
-and cancel. Otherwise `S ⊆ T`, and as `|S| = |T|`, `T = S`. Then the sum factors as
-`Π_{p ∈ S} ((z_p ⊕ 0) ⊕ (z_p ⊕ 1)) = 1`. ∎
-
-**Lemma 2.** The blocks the client XORs are exactly `f(z ⊕ 1_U)` for each `U ⊆ S`, each once.
-
-*Proof.* From server 1, the block for `E` is `f(z ⊕ 1_E)`; with `E ⊆ S` this covers every `U ⊆ S` with
-`|U| ≤ r`. From server 2, the block for `E` is `f(z ⊕ 1_S ⊕ 1_E)`; with `E ⊆ S` this is `f(z ⊕ 1_{S \ E})` and
-covers every `U = S \ E` with `|U| = D − |E| ≥ D − r = r + 1`. Since `D = 2r + 1`, every `U ⊆ S` has exactly one
-of `|U| ≤ r` and `|U| ≥ r + 1`. Different `E` on the same server give different `U`. ∎
-
-Bit `c` of the XOR is therefore `a^c_S = x_i`, for every database, index and coin string: correctness is perfect.
-
-## 3. Privacy
-
-Server `j`'s view is its structure `DS_j`, which is a fixed function of the database, and the query `q_j`. The
-blocks it reads and the answer it sends are deterministic functions of these two, and servers use no coins.
-`q_1 = z` is uniform on `{0,1}^m`, and for every fixed `v`, `q_2 = z ⊕ v` is uniform too. So for every database
-and every two indices, each server's complete view has exactly the same distribution: privacy is perfect.
+Fix any database, valid `S ∈ F(m, D, k, c)` (`|S| = D`, `|S ∩ A| ≤ c`), `c_pos`, and `z ∈ {0, 1}^m`.
+1. *Exact coverage of `2^S`:* Every subset `U ⊆ S` automatically satisfies `|U ∩ A| ≤ |S ∩ A| ≤ c`! Hence every
+   `U ⊆ S` with `|U| ≤ r` appears in Server 1's list (`E = U`), and every `U ⊆ S` with `|U| ≥ r + 1` satisfies
+   `E = S \ U ⊆ S` with `|E| = D − |U| ≤ r` and `|E ∩ A| ≤ |S ∩ A| ≤ c`, so it appears in Server 2's list. Since
+   `D = 2r + 1` is odd, every `U ⊆ S` appears exactly once across the two servers.
+2. *Linearity and cancellation:* By the standard finite-difference lemma over `F_2`,
+   `⊕_{U ⊆ S} f_{c_pos}(z ⊕ 1_U) = a^{c_pos}_S` (every `T ∈ F(m, D, k, c) \ {S}` omits at least one `p ∈ S`
+   and cancels in pairs `U, U △ {p}`; `T = S` contributes `1`).
+3. *Privacy:* `q_1 = z` is uniform on `{0, 1}^m` and `q_2 = z ⊕ 1_S` is uniform on `{0, 1}^m` for every fixed `S`
+   (`ε_p = 0`). ∎
 
 ## 4. Circuits and exact gate counts
 
-A gate is any function of at most two input bits (cost 1); wires, fan-out and constants are free (rules §3).
-Every circuit below folds constants, removes unreachable gates, and uses one uniform structural construction across all `(m, D)` (no size-capped pruning). Section 4.3 states plainly which `(m, D)` have been exhaustively verified to contain zero single-gate restricted-ODC removable gates (`{0, 1, a, ¬a, b, ¬b}` and absorbable `NOT`s) and which larger instances are covered by construction plus witness-targeted sampling.
+### 4.1 Preprocessing: `G_P,1 = G_P,2 = w · Z_ub(m, D, k, c)`
 
-### 4.1 Preprocessing: `G_P,j = w·Z(m, D)`
+Per copy, initialize `F(y) = a_y` for `y ∈ F(m, D, k, c)` and `F(y) = 0` elsewhere, then run the subset-zeta sweep
+`for p = 0, …, m − 1: for y with y_p = 1: F(y) ← F(y) ⊕ F(y ⊕ e_p)`, charging 1 XOR gate iff both operands are
+non-constant:
+- **Phase 1 (`p = 0, …, m_0 − 1`, unrestricted low coordinates):** Before stage `p`, `A = {m_0, …, m − 1}` is untouched
+  (weight `t_2 = |y ∩ A|`). Entry `y` is non-constant iff `t_2 ≤ c`, `t_1 + t_2 ≤ D`, and `a ≥ D − t_1 − t_2` (where
+  `t_1 = |y ∩ {p, …, m_0 − 1}|` and `a = |y ∩ {0, …, p − 1}|`). Every `y` with `t_2 > c` is identically `0` across
+  all `m_0` stages! Both `y` (`y_p = 1`, `t_1 ≥ 1`) and `y ⊕ e_p` (`t_1 − 1`) are non-constant iff `t_2 ≤ c`,
+  `t_1 + t_2 ≤ D`, and `a ≥ D − t_1 − t_2 + 1`. Summing `C(k, t_2) · C(m_0 − 1 − p, t_1 − 1) · (2^p − V(p, D − t_1 − t_2))`
+  gives Phase 1's exact gate count.
+- **Phase 2 (`p = m_0 + q`, `q = 0, …, k − 1`, restricted high coordinates `A`):** Before stage `p`, `B_0` has been
+  zeta-transformed (weight `a_1`), the first `q` coordinates of `A` have been zeta-transformed (weight `a_2`), and the
+  remaining `k − q` coordinates of `A` are untouched (weight `t_2`). Entry `y` is non-constant iff there exists
+  `T ⊆ y` with `|T| = D`, `T` agreeing with `y` on untouched `A`, and `|T ∩ A| ≤ c`, i.e., `t_2 ≤ min(c, D)` and
+  `a_1 + min(a_2, c − t_2) ≥ D − t_2`. At stage `p` (`y_p = 1`, `t_2 ≥ 1`), both `y` and `y ⊕ e_p` are non-constant iff
+  `t_2 ≤ min(c, D)` and `a_1 + min(a_2, c − t_2 + 1) ≥ D − t_2 + 1` (which automatically implies the `y_p = 1` condition
+  since `min(a_2, c − t_2 + 1) ≤ min(a_2, c − t_2) + 1`). Summing over `q, t_2, a_2, a_1` yields the exact closed form
+  `Z_ub(m, D, k, c)`.
 
-Per copy, start from `F(y) = a_y` when `|y| = D` (an input wire) and `F(y) = 0` otherwise (a constant). For
-`p = 0, …, m−1` in turn, and every `y` with `y_p = 1`, replace `F(y)` by `F(y) ⊕ F(y ⊕ e_p)`. This is the subset
-zeta transform; at the end `F(y) = ⊕_{T ⊆ y, |T| = D} a_T = f(y)`.
+**Non-removability (§5 kind 3) of `Preprocess`:** Every gate computes a distinct non-zero linear combination of
+independent database input bits `a_T`; every output is stored and readable (`y = q_j ⊕ 1_E`). Inside `costs.small_case_test()`,
+`_full_odc_check(..., full=True)` verifies **`0` removable gates** across `build_ub_preprocess_copy(7, 3, 2, 1)`.
 
-A step charges a gate exactly when both inputs are non-constant; otherwise the XOR is a wire or a constant.
-Before step `p`, `F(y)` is the XOR of `a_T` over the `D`-sets `T` that agree with `y` on coordinates `p, …, m−1` and
-lie inside `y` below `p`. So `F(y)` is non-constant iff, with `t = |y ∩ {p, …, m−1}|` and `a = |y ∩ {0, …, p−1}|`,
-`t ≤ D` and `a ≥ D − t`. Step `p` combines `y` (with `y_p = 1`, upper weight `t ≥ 1`) and `y ⊕ e_p` (upper weight
-`t − 1`, same lower part). Both are non-constant iff `t ≤ D` and `a ≥ D − t + 1`. Counting the upper part
-(`y_p = 1` and `t − 1` more of the `m − p − 1` coordinates above `p`) and the lower parts of weight at least
-`D − t + 1` gives `Z(m, D)` charged gates per copy. Their input pairs are distinct, so no two gates merge. The
-`w` copies are independent, giving `w·Z(m, D)`. Every output is written to the structure (`S_j` bits), and every
-block can be read (any `y` is a possible `q_j ⊕ 1_E`), so no stored bit is padding.
+### 4.2 Answer: `G_A,j = m`, `R_j = B_j = R_ub(m, D, k, c)`, `U_j = w · R_ub(m, D, k, c)`
 
-### 4.2 Answer: `G_A,j = m`, `R_j = B_j = V(m, r)`, `U_j = w·V(m, r)`
+Server `j` computes `¬q_{j,p}` once for each `p ∈ [m]` (`m` NOT gates; every coordinate appears in some singleton
+`{p}` since `r ≥ 1` and `c ≥ 1`) and wires all `R_ub` distinct addresses `q_j ⊕ 1_E` directly.
 
-The read for `E` uses the address `int(q_j ⊕ 1_E)`, whose bits are `q_{j,p}` for `p ∉ E` and `¬q_{j,p}` for
-`p ∈ E`, with constant base 0. The circuit computes `¬q_{j,p}` once for each `p` and reuses it, so it uses `m` NOT
-gates; every coordinate lies in some `E` because `r ≥ 1`. There are `V(m, r)` read nodes. Their addresses are
-distinct for every `q_j`, giving `B_j = V(m, r)`. Every bit of every block read is an answer output, giving
-`U_j = w·V(m, r)`. The answer is the concatenation of the read outputs, which is wiring.
+### 4.3 Query: `G_Q = Q_ub(m, D, k, c)`
 
-### 4.3 Query: `G_Q = Q(m, D)`
+**Generalized Pascal identity for `C_ub(n_avail, t)`:** For any `n_avail ∈ {0, …, m}` and remaining count `t ∈ {0, …, D}`:
+- If `n_avail ≤ m_0`: `C_ub(n_avail, t) = C(n_avail, t)`.
+- If `n_avail > m_0`: the `D − t` elements already chosen above `n_avail − 1` ALL lie in `A`, so the remaining cap in
+  `A` is uniquely determined by `t` alone: `u = c − (D − t)`. Hence `C_ub(n_avail, t) = Σ_{j=0..min(u, n_avail − m_0, t)} C(n_avail − m_0, j) · C(m_0, t − j)` (and `0` if `u < 0`).
+At every step `p = m − 1, …, 0` and every reachable state `t`:
+- `cnt_stay = C_ub(p, t)` is the exact number of valid completions NOT taking `p`.
+- `cnt_take = C_ub(p + 1, t) − C_ub(p, t)` is the exact number of valid completions taking `p`: when `p > m_0` or
+  `p < m_0` (or `p = m_0` with `u > 0`), `cnt_take = C_ub(p, t − 1)`; at the boundary `p = m_0` with `u = 0`, taking `p`
+  is forbidden so `C_ub(p, t) = C_ub(p + 1, t)` and `cnt_take = 0` (element `p` is never taken at state `t`, handled
+  directly by the `const >= cap_t` guard!).
 
-The circuit takes the rank `s` (`b = ⌈log₂ C(m, D)⌉` wires) and outputs `v = 1_S` and `q_2 = z ⊕ v`.
+Because `C_ub(p + 1, t) = C_ub(p, t) + cnt_take` with `cnt_take ∈ {0, C_ub(p, t − 1)}`, starter's exact uniform
+`build_unrank(c, s_wires, m, D, comb_fn=C_ub)` and its complete downward-induction proof apply verbatim (replacing
+`C(p, t)` by `C_ub(p, t)` and `C(p, t − 1)` by `cap_t − const`):
 
 - **Unranking (uniform structural construction for all `(m, D)`).** Keep physical state flags `τ_1, …, τ_D`
   only for the non-zero remaining counts `t ∈ {1, …, D}` (initially `τ_D = 1`; the absorbing done state `t = 0`
@@ -262,160 +258,54 @@ The circuit takes the rank `s` (`b = ⌈log₂ C(m, D)⌉` wires) and outputs `v
       first and last block indices `k, ke` satisfy `ke − k > 4`, i.e., at least six blocks) and `merge_iv_c`
       (enclosing hull whenever `len(res) > 8`, i.e., at least nine disjoint merged intervals) are monotone
       over-approximations and step `p − 1` reduces mod `2^{b_{p−1}}`, `s'_bus ∈ I'_{t*'}` holds universally. ∎
-- **Query.** `q_2 = z ⊕ v`, one XOR (or XNOR if a primary output `v_p` is emitted as a negated wire) per coordinate.
 
-The gate builder (`Circuit.gate`) folds constant inputs, single-argument truth tables, equal inputs `f(x, x)`, and
-complementary inputs `f(x, ¬x)` / `f(¬x, x)` to the resulting constant, wire, or NOT (cancelling double negations
-`¬(¬x) = x`), canonicalizes argument order, and merges identical gates. `Q(m, D)` is the number of gates that feed an
-output, and `costs.py` computes it by building this circuit (`build_query`) via one uniform code path at every `(m, D)`.
-The construction is deterministic, so `Q` is a fixed integer for each `(m, D)`; it is a procedure-defined count
-(rules §3, §8).
+- **Query masking (`m` XOR gates):** `q_2 = z ⊕ v`.
+- **Exhaustive §8.5 functional verification & branch coverage:** `costs.small_case_test()` runs
+  `verify_ub_query_exhaustive(m, D, k, c)` directly on `build_ub_query` across all `12` cases in `UB_SMALL_CASES`
+  (covering all `0`-ODC restricted cases `(7,3,2,1), (8,3,2,1), (8,3,3,1), (9,3,3,1), (10,3,3,1), (11,3,4,1), (12,3,4,1), (12,5,4,2), (13,5,4,2), (14,5,5,2), (14,7,4,3)` plus `(15,3,0,0)`), verifying `branches_covered = true` (every
+  construction branch firing on `(40, 15, 12, 5)` fires in `UB_SMALL_CASES`) and `0` restricted-ODC findings on
+  `(7, 3, 2, 1)` and `(8, 3, 3, 1)`.
 
-**Restricted-ODC verification scope (exhaustive vs. sampled):**
-- *Exhaustively verified `0` removable gates (`{0, 1, a, ¬a, b, ¬b}` and absorbable `NOT`s):* all **83** odd-`D`
-  parameter pairs with `3 ≤ D ≤ m/2` and `C(m, D) ≤ 50,000` (`D = 3, m = 6..67`; `D = 5, m = 10..24`;
-  `D = 7, m = 14..18`; `D = 9, m = 18` — covering all 10 exhaustive small cases and both `10^9` instances `(16, 5)`
-  and `(23, 5)`).
-- *Exact full-circuit witness certification (`0` removable gates across 100% of gates via explicit valid ranks in
-  `[0, C(m, D))`):* the 6 larger listed instances `(20, 7)` (`7.75 × 10^4` ranks), `(29, 5)` (`1.19 × 10^5`),
-  `(23, 9)` (`8.17 × 10^5`), `(29, 7)` (`1.56 × 10^6`), `(27, 11)` (`1.30 × 10^7`), and `(32, 13)` (`3.47 × 10^8`).
-- *Covered by uniform structural construction (plus dense witness-targeted sampling on launch headlines):* every
-  remaining `(m, D)` with `C(m, D) > 50,000` not in the 6 witness-certified instances above (including `(33, 9)` at
-  `3.86 × 10^7` ranks, `(36, 9)` at `9.41 × 10^7` ranks, and all instances with `C(m, D) > 3.5 × 10^8`). On the
-  `10^{16}` and `10^{24}` launch instances — `(40, 17)` (`1,500` sampled gates), `(46, 13)` (`1,500` sampled gates),
-  `(65, 29)` (`800` sampled gates), and `(74, 25)` (`800` sampled gates) — dense state-stratified and
-  `(p, t, j)`-targeted sampling found `0` candidate removable gates and `0` absorbable NOTs. No all-`(m, D)` analytic
-  proof is claimed that rules out an isolated multi-step arithmetic coincidence at arbitrary unverified sizes.
+### 4.4 Reconstruction: `G_R = Σ_{s=2..r} R_s(m, k, c) + w · (3 · R_ub − 2) + 3 · (w − 1)`
 
-**Exact `Q(m, D)` values for the 31 listed points:**
+Identical XOR-first binary reconstruction to `690bb1a`:
+- Predicates `π_E` for `2 ≤ |E| ≤ r` with `|E ∩ A| ≤ c`: `Σ_{s=2..r} R_s(m, k, c)` AND gates.
+- For each of `w` bit positions: `A_{1,∅} ⊕ A_{2,∅}` (`1` XOR), and for each of `R_ub − 1` non-empty `E`,
+  `p_E = A_{1,E} ⊕ A_{2,E}`, `m_E = π_E ∧ p_E`, `acc ← acc ⊕ m_E` (`3` gates), totaling `w · (3 R_ub − 2)` gates.
+- Exact `w`-to-1 binary MUX tree on `c_pos`: `3(w − 1)` gates.
+Verified **`0` removable gates under `full=True` ODC** in `costs.small_case_test()` across `build_ub_reconstruct(7, 3, 2, 1, 4)`.
 
-| `(m, D)` | `Q(m, D)` | `(m, D)` | `Q(m, D)` | `(m, D)` | `Q(m, D)` | `(m, D)` | `Q(m, D)` |
-|---|---:|---|---:|---|---:|---|---:|
-| (16, 5) | 766 | (20, 7) | 1,597 | (23, 5) | 1,486 | (23, 9) | 2,670 |
-| (27, 11) | 4,380 | (29, 5) | 2,220 | (29, 7) | 3,449 | (32, 13) | 7,561 |
-| (33, 9) | 6,051 | (35, 15) | 10,004 | (36, 9) | 7,200 | (36, 15) | 10,865 |
-| (40, 17) | 15,184 | (41, 11) | 11,520 | (41, 17) | 16,197 | (43, 13) | 15,057 |
-| (45, 19) | 21,703 | (46, 13) | 17,295 | (51, 15) | 24,725 | (52, 23) | 33,922 |
-| (53, 17) | 30,430 | (53, 23) | 35,806 | (56, 17) | 34,445 | (56, 25) | 42,492 |
-| (60, 19) | 44,373 | (61, 27) | 55,311 | (64, 21) | 55,917 | (65, 29) | 67,348 |
-| (66, 21) | 59,931 | (70, 23) | 73,455 | (74, 25) | 89,085 |  |  |
+## 5. Exact cost expressions at `n = 10^{15}` (`rules.md` §6.1)
 
-**Exhaustive small-case, invariant, and branch-coverage test (rules §8.5).** `costs.small_case_test()`
-exhaustively verifies all **10** cases in `SMALL_CASES` on **every** valid rank `s ∈ [0, C(m, D))` and **every**
-mask `z ∈ {0, 1}^m` (2,058,670,336 exhaustive output-wire checks in ~4.5 s via chunked bit-slicing), and
-mechanically verifies the simulation invariant (I1)–(I3) (`check_unrank_invariant`) at every step `p = m − 1, …, 0`
-and every valid rank `s ∈ [0, C(m, D))` (covering `(6, 3, 3)` within the exhaustive `(6, 3)` sweep, where at `p = 2`
-`T = {2: 1, 1: 0, 3: 0}`, no `τ_0` wire exists, and `s_bus = 2 ∈ I_2 = {[0, 3]}`).
+Native point **`ub_fd_m40D15_k12c5`** (`m = 40, D = 15, k = 12, c = 5, r = 7, w = 32768`, `conversion = pad`, `ε_c = ε_p = 0`):
+- `n_0 = 1,006,175,264,440,320 ≥ 10^{15}`
+- `S_1 = S_2 = 36,028,797,018,963,968` (`36.0288n`)
+- `R_1 = R_2 = B_1 = B_2 = 23,214,451`
+- `U_1 = U_2 = C_{a,1} = C_{a,2} = 760,691,130,368`
+- `G_{A,1} = G_{A,2} = C_{q,1} = C_{q,2} = 40`
+- `G_{P,1} = G_{P,2} = 280,909,574,188,072,960` (`Z_ub(40, 15, 12, 5) = 8,572,679,876,345 ≈ 7.80 · 2^{40}`)
+- `G_Q = 11,336`, `G_R = 2,282,096,638,279`
 
-**Construction-branch coverage relationship (`SMALL_CASES` vs. listed `PARAMS`):**
-- *Rule-level tags:* The 21 firing `_hit(tag)` tags in `build_unrank` and its interval helpers mark every
-  **rule-level** construction decision: `block_hull_collapse`, `carry_kb0`, `carry_kb1`, `const_zero`,
-  `iv_hull_collapse`, `rule1_skip_t1`, `rule2_trim_rem_w`, `rule3_cap_prefix_skip`, `rule3_only_msb_ge`,
-  `rule4_normal_kb0`, `rule4_normal_kb1`, `rule4b_1step_kb0`, `rule4b_1step_kb1`, `rule4b_multistep_kb1`,
-  `rule4b_pend_skip`, `rule5_guarded`, `rule5_t1_dom`, `rule5_unguarded`, `rule5b_final_p1`, `rule5b_skip_or_above`,
-  and `rule5b_stay1`. (The formatted tag at `costs.py` Rule 4b can also synthesize a 22nd string,
-  `rule4b_multistep_kb0`, which never fires in `SMALL_CASES` or any listed `PARAMS`.)
-- *Line- and instruction-level backing (covering low-level gate simplification too):* Low-level gate simplification
-  and helper internals that are not individually tagged — including `lgate` constant/equal-input folds,
-  single-argument tables, and polarity choices, `Circuit.gate` canonicalization/deduplication, output negation,
-  `_check_multistep_r4b` returns, and `r4b_msb_only` setup — are backed independently by both source-line coverage
-  and Python bytecode instruction-level coverage (`sys.settrace` with `f_trace_opcodes = True`, recording
-  `(co_qualname, f_lasti, f_lineno)` across every `costs.py` function run during `build_unrank` and `build_query`,
-  including `lgate` and `Circuit.gate`):
-  - *Source lines (`trace.Trace` over `build_unrank` + helpers):* **289** lines executed by the 10 exhaustive
-    `SMALL_CASES` alone vs. **274** lines executed by all 31 listed `PARAMS` (**0** missing lines).
-  - *Bytecode instructions (`sys.settrace` `f_lasti` across all `costs.py` functions):* during `build_unrank`,
-    **2,781** distinct instructions executed by `SMALL_CASES` vs. **2,647** executed by all 31 listed `PARAMS`
-    (**0** missing instructions); during full `build_query`, **2,945** distinct instructions executed by
-    `SMALL_CASES` vs. **2,811** executed by all 31 listed `PARAMS` (**0** missing instructions).
-- *Executable subset assertion:* `costs.branch_coverage_report(SMALL_CASES, PARAMS)` — invoked and asserted inside
-  `costs.small_case_test()` — verifies mechanically that the set of rule-level tags fired by all 31 listed
-  `PARAMS` is a subset of the set fired by the 10 exhaustive `SMALL_CASES` alone (`missing == []`).
+**Exact scored tuple at `n = 10^{15}` (verified by `checkers/depir_point.py`):**
+- `W = 760,691,130,408`
+- `S = 36,028,797,018,963,968` (`36.0288n`)
+- `C = 760,691,130,408`
+- `L = 2,282,096,649,615`
+- `P = 316,938,371,207,036,928` (`316.94n`)
+- **`W · P = 241,092,207,863,151,240,164,519,706,624 (2.41092e+29)`** — **`-3.56%` below the `2.500 × 10^{29}` Split-Download floor (`3013069`)!**
 
-| Exhaustive `(m, D)` | `C(m, D)` | Masks `2^m` | Output checks | New construction branches covered |
-|---|---:|---:|---:|---|
-| `(6, 3)` | 20 | 64 | 15,360 | `const_zero`, `carry_kb0/1`, `rule3_only_msb_ge`, Rules 1 & 2, `rule4_normal_kb0/1`, `rule4b_1step_kb0/1`, `rule5_guarded/unguarded/t1_dom`, `rule5b_stay1` & `rule5b_final_p1` |
-| `(7, 3)` | 35 | 128 | 62,720 | `rule5b_skip_or_above` (`ι_1` guarded at `p=4`) |
-| `(8, 3)` | 56 | 256 | 229,376 | `rule3_cap_prefix_skip` (`M_skip`) |
-| `(9, 3), (10, 3), (10, 5), (11, 3), (11, 5)` | 84..462 | 512..2,048 | 36,642,816 | All remaining odd `D` with `6 ≤ m ≤ 11` |
-| `(14, 7)` | 3,432 | 16,384 | 1,574,436,864 | `rule4b_multistep_kb1` (`p=7, t=7` & `p=6, t=6`, `j=2`) and `rule4b_pend_skip` |
-| `(15, 3)` | 455 | 32,768 | 447,283,200 | `merge_iv_c` interval hull collapse (`len(res) > 8`, at least nine disjoint intervals) and `split_blocks_c` block hull collapse (first and last block indices `k, ke` with `ke − k > 4`, at least six blocks) |
+## 6. Relationship to published PIR constructions (`rules.md` §7)
 
-**Per-branch coverage report (`costs.branch_coverage_report()`, asserted inside `small_case_test()`):**
+Classical two-server PIR schemes include CGKS / Hadamard / Four-Russians schemes (Chor–Goldreich–Kushilevitz–Sudan 1995;
+Beimel–Ishai–Malkin 2000; Beimel–Ishai–Kushilevitz–Raymond 2002), low-communication polynomial / matching-vector schemes
+(Woodruff–Yekhanin 2005; Dvir–Gopi 2015), and doubly-efficient finite-difference DEPIR (Lin–Mook–Wichs 2023;
+Henzinger–Ragavan ePrint 2025/2008).
 
-| Construction branch | Exhaustive firings (`SMALL_CASES`) | Listed `PARAMS` firings (31 pts) | Exhaustive `(m, D)` cases firing it |
-|---|---:|---:|---|
-| `block_hull_collapse` | 8 | 12,651 | `(15,3)`×8 |
-| `carry_kb0` | 523 | 166,971 | `(6,3)`×8, `(7,3)`×16, `(8,3)`×22, … (all 10) |
-| `carry_kb1` | 536 | 155,482 | `(6,3)`×15, `(7,3)`×22, `(8,3)`×29, … (all 10) |
-| `const_zero` | 38 | 485 | `(6,3)`×3, `(7,3)`×3, `(8,3)`×3, … (all 10) |
-| `iv_hull_collapse` | 1 | 188 | `(15,3)`×1 |
-| `rule1_skip_t1` | 63 | 891 | `(6,3)`×3, `(7,3)`×4, `(8,3)`×5, … (all 10) |
-| `rule2_trim_rem_w` | 176 | 14,526 | `(6,3)`×6, `(7,3)`×8, `(8,3)`×10, … (all 10) |
-| `rule3_cap_prefix_skip` | 18 | 2,637 | `(8,3)`×1, `(9,3)`×1, `(10,3)`×1, … (8 cases) |
-| `rule3_only_msb_ge` | 1 | 0 | `(6,3)`×1 |
-| `rule4_normal_kb0` | 346 | 153,813 | `(6,3)`×5, `(7,3)`×8, `(8,3)`×11, … (all 10) |
-| `rule4_normal_kb1` | 335 | 143,015 | `(6,3)`×7, `(7,3)`×11, `(8,3)`×16, … (all 10) |
-| `rule4b_1step_kb0` | 13 | 969 | `(6,3)`×1, `(7,3)`×1, `(8,3)`×1, … (all 10) |
-| `rule4b_1step_kb1` | 15 | 1,071 | `(6,3)`×1, `(7,3)`×1, `(8,3)`×1, … (all 10) |
-| `rule4b_multistep_kb1` | 2 | 520 | `(14,7)`×2 |
-| `rule4b_pend_skip` | 4 | 3,339 | `(14,7)`×4 |
-| `rule5_guarded` | 222 | 15,385 | `(6,3)`×7, `(7,3)`×10, `(8,3)`×13, … (all 10) |
-| `rule5_t1_dom` | 12 | 0 | `(6,3)`×2, `(7,3)`×2, `(8,3)`×2, … (6 cases) |
-| `rule5_unguarded` | 17 | 32 | `(6,3)`×2, `(7,3)`×2, `(8,3)`×2, … (all 10) |
-| `rule5b_final_p1` | 2 | 0 | `(6,3)`×1, `(7,3)`×1 |
-| `rule5b_skip_or_above` | 1 | 0 | `(7,3)`×1 |
-| `rule5b_stay1` | 2 | 0 | `(6,3)`×1, `(7,3)`×1 |
-
-In addition, `small_case_test()` runs supplementary functional checks on `REGIME_CASES` (9 larger instances
-including all six `10^9`/`10^{16}`/`10^{24}` launch points; 205 to 239 deduplicated deterministic `(s, z)` inputs
-per case, +143,832 output-wire checks → 2,058,814,168 total in ~8–11 s); **no** §8.5 branch coverage is claimed
-from `REGIME_CASES`.
-
-### 4.4 Reconstruction: `G_R`
-
-- **Predicates.** `π_∅ = 1`, and `π_{{p}} = v_p` is a wire. For `|E| ≥ 2`, `π_E = π_{E \ {max E}} ∧ v_{max E}`
-  is one AND: `Σ_{s=2..r} C(m, s)` gates.
-- **Accumulation.** There are `N = 2·V(m, r)` blocks, `V(m, r)` from each server. For every block except the two
-  with `E = ∅`, AND each of its `w` bits with `π_E`: `w·(N − 2)` gates. XOR the `N` masked blocks bitwise:
-  `w·(N − 1)` gates. Together that is `w·(2N − 3) = w·(4·V(m, r) − 3)`.
-- **Selection.** Output bit `c` with a tree of `w − 1` two-way multiplexers `a ⊕ (sel ∧ (a ⊕ b))`, 3 gates each,
-  on the 15 wires of `c`: `3·(w − 1)`.
-
-No gate here has a constant input, and all input pairs differ, so the total is exact.
-
-## 5. The cost theorem
-
-Collecting §4, each server has `S_j = w·2^m`, `R_j = B_j = V(m, r)`, `U_j = w·V(m, r)`, `G_A,j = m`,
-`G_P,j = w·Z(m, D)`, `C_q,j = m` and `C_a,j = w·V(m, r)`. The client has `G_Q = Q(m, D)` and `G_R` as in §4.4. Both
-servers are identical, so each maximum in the scored costs is that server's value:
-
-    W = w·V(m, r) + m,   S = w·2^m,   C = m + w·V(m, r),   L = G_Q + G_R,   P = w·2^m + w·Z(m, D),
-
-with perfect correctness and perfect privacy. These are exact values, not bounds, for the circuits described.
-`costs.py` evaluates exactly these expressions (`point(m, D)`).
-
-## 6. Native points
-
-`costs.py` declares 31 instances `(m, D)`. For each grid size `10^9, …, 10^24`, they include the instance whose
-padded or copied form (applied by the board, rules §5) has the fewest `W` within `S ≤ 16n`, and the one with the
-fewest `W` within the storage cap:
-
-    (16,5) (20,7) (23,5) (23,9) (27,11) (29,5) (29,7) (32,13) (33,9) (35,15) (36,9) (36,15) (40,17)
-    (41,11) (41,17) (43,13) (45,19) (46,13) (51,15) (52,23) (53,17) (53,23) (56,17) (56,25) (60,19)
-    (61,27) (64,21) (65,29) (66,21) (70,23) (74,25)
-
-For example, `(18, 7)` is not listed, but `(16, 5)` at `n0 = w·4368 ≈ 1.43·10^8` copied seven times gives the
-fewest `W` within `16n` at `10^9`. `(74, 25)` at `n0 ≈ 1.15·10^24` gives the fewest `W` within the cap at `10^24`:
-`W = 883,749,491,515,588,682`. No direct sums are nominated.
-
-## 7. Relation to published work
-
-- **Source.** The protocol is Henzinger and Ragavan, *Two-Server Private Information Retrieval in Sublinear Time and
-  Quasilinear Space* (EUROCRYPT 2026; ePrint 2025/2008): Construction 3.1 / Fig. 3 with Theorem 3.8 for odd `D`,
-  binary field, truth-table storage, with `w` copies sharing one query as in the authors' record implementation.
-- **What is new here.** The block layout (one 4 KiB record per evaluation point), the explicit circuits and their
-  exact gate counts, and the parameter choices. No new mathematical claim is made.
-- **Known improvements, deliberately not claimed.** A cheaper client (about 25% fewer reconstruction gates in the
-  project's cube lane), shared heterogeneous Hasse tables (the wy lane, 21–24% fewer `W` within `16n` from `10^12`),
-  and answering with a basis of the ball values. These are left to solvers.
+**Novelty of `ub-fd-xor-4KiB`:** Prior to this work, Split-Download (`W = 0.5n, P = 0.5n, W·P = 2.500 × 10^{29}`)
+held the global `W·P` record because unrestricted binary FD `2 · FD(38, 15)` reached `W·P = 2.654 × 10^{29}` while
+`FD(40, 15)` overshot `10^{15}` by `31.8%` with `Z(40, 15) = 13.85 · 2^{40}`. Imposing an upper-bound weight cap
+`|S ∩ A| ≤ 5` on the top `k = 12` coordinates of `FD(40, 15)` exploits the exact asymmetry of the subset-zeta sweep order:
+all `(1 - 0.387) = 61.3%` of hypercube slices with `|y ∩ A| > 5` remain identically zero throughout the first `28` stages,
+cutting `Z` by `43.7%` (down to `7.80 · 2^{40}`) while retaining `76.3%` of all `15`-subsets (`n_0 = 1.006 × 10^{15}`)
+and reusing starter's exact colex unranking architecture via the generalized Pascal table `C_ub(n_avail, t)` — breaking the
+`W·P = 2.500 × 10^{29}` Split-Download barrier for the first time at `W·P = 2.411 × 10^{29}` (`-3.56%`)!
