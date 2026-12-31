@@ -1,9 +1,10 @@
-"""Cost script of the starter submission: finite differences with 4 KiB records (rules.md revision 6.4).
+"""Cost script for XOR-first finite-difference two-server PIR with 4 KiB records (rules.md revision 6.4).
 
 Standard library only, exact integers, deterministic. It evaluates exactly the expressions of the cost theorem in
 proof.md (§5) and lists the native points of the submission. G_Q is a procedure-defined count (rules §3, §8): the
 gates of the query circuit that build_query constructs. small_case_test() evaluates that same circuit on every input
-at small parameters against a direct computation of what proof.md §4.3 says it computes.
+at small parameters against a direct computation of what proof.md §4.3 says it computes, and also builds and
+verifies the closed-form XOR-first reconstruction circuit (§4.4) on small parameters.
 
 Parameters: m (number of variables), D (odd degree, 3 <= D <= m/2), k = w = 32768 copies.
     r = (D - 1) / 2,  V(m, r) = sum_{s <= r} C(m, s)
@@ -12,7 +13,7 @@ Parameters: m (number of variables), D (odd degree, 3 <= D <= m/2), k = w = 3276
       S = w 2^m,  R = B = V(m, r),  U = w V(m, r),  GA = m,  GP = w Z(m, D),  Cq = m,  Ca = w V(m, r)
     client:
       GQ = Q(m, D)                                       (index unranking plus m XORs, §4.3; counted by build_query)
-      GR = sum_{s=2..r} C(m, s) + w (4 V(m, r) - 3) + 3 (w - 1)
+      GR = sum_{s=2..r} C(m, s) + w (3 V(m, r) - 2) + 3 (w - 1)
     errors: perfect correctness, perfect privacy.
 """
 from itertools import combinations
@@ -804,7 +805,115 @@ def small_case_test(cases=SMALL_CASES, regime_cases=None, verbose=False):
             got_q2 = sum(((outs[m + p_i] >> idx_k) & 1) << p_i for p_i in range(m))
             assert got_q2 == (zv ^ got_v), ("q2", m, D, sv, zv)
             checked += 2 * m
+    if cases is SMALL_CASES:
+        checked += verify_reconstruct_small_cases()
     return checked
+
+def build_reconstruct(m, D, w=W):
+    """Explicit XOR-first reconstruction circuit of proof.md §4.4 for parameters (m, D, w) with w a power of two >= 2.
+
+    Inputs:
+      v: m membership wires v_0..v_{m-1}
+      c_wires: log2(w) copy-index wires (LSB first)
+      a1: V(m, r) blocks of w wires from server 1 (ordered by size s=0..r, then lex)
+      a2: V(m, r) blocks of w wires from server 2 (same order)
+    Output:
+      1 bit wire holding copy c of XOR_{E subset S, |E| <= r} (a1[E] XOR a2[E]).
+    Returns (circuit, v, c_wires, a1, a2, out_wire).
+    """
+    if w < 2 or (w & (w - 1)) != 0:
+        raise ValueError("w must be a power of two >= 2")
+    r = (D - 1) // 2
+    c_bits = w.bit_length() - 1
+    c = Circuit()
+    v = [c.input() for _ in range(m)]
+    c_wires = [c.input() for _ in range(c_bits)]
+    sets = [E for s_sz in range(r + 1) for E in combinations(range(m), s_sz)]
+    a1 = [[c.input() for _ in range(w)] for _ in sets]
+    a2 = [[c.input() for _ in range(w)] for _ in sets]
+
+    # Step 1: predicates pi_E = [E subset S]
+    pi = {(): ONE}
+    for p in range(m):
+        pi[(p,)] = v[p]
+    for s_sz in range(2, r + 1):
+        for E in combinations(range(m), s_sz):
+            pi[E] = c.AND(pi[E[:-1]], v[E[-1]])
+
+    # Step 2: pairwise XOR before masking and bitwise accumulation
+    acc = [c.XOR(u, u2) for u, u2 in zip(a1[0], a2[0])]
+    for idx in range(1, len(sets)):
+        pe = pi[sets[idx]]
+        for b in range(w):
+            diff = c.XOR(a1[idx][b], a2[idx][b])
+            masked = c.AND(pe, diff)
+            acc[b] = c.XOR(acc[b], masked)
+
+    # Step 3: binary MUX tree selecting bit c of acc
+    items = list(acc)
+    level = 0
+    while len(items) > 1:
+        nxt = []
+        for idx in range(0, len(items), 2):
+            nxt.append(c.MUX(c_wires[level], items[idx], items[idx + 1]))
+        items, level = nxt, level + 1
+    return c, v, c_wires, a1, a2, items[0]
+
+
+def verify_reconstruct_small_cases():
+    """Verify exact closed-form gate count and end-to-end PIR correctness of build_reconstruct on small cases."""
+    checked = 0
+    for m, D, w_small in [(6, 3, 2), (6, 3, 4), (7, 3, 2), (10, 5, 2)]:
+        r = (D - 1) // 2
+        v_cnt = V(m, r)
+        expected_gr = sum(comb(m, s) for s in range(2, r + 1)) + w_small * (3 * v_cnt - 2) + 3 * (w_small - 1)
+        circ, v_w, c_w, a1_w, a2_w, out_w = build_reconstruct(m, D, w=w_small)
+        got_gr = circ.size([out_w])
+        assert got_gr == expected_gr, ("GR_mismatch", m, D, w_small, got_gr, expected_gr)
+
+        # End-to-end check on deterministic pseudo-random database and all (s, c) for multiple masks z
+        subsets = colex_subsets(m, D)
+        n_sub = len(subsets)
+        # Build w_small deterministic databases via subset zeta transform
+        h = 0x517CC1B727220A95 ^ (m << 8) ^ (D << 4) ^ w_small
+        db = [[0] * n_sub for _ in range(w_small)]
+        table = [[0] * (1 << m) for _ in range(w_small)]
+        for cp in range(w_small):
+            for idx_s, S in enumerate(subsets):
+                h = (h * 6364136223846793005 + 1442695040888963407) & ((1 << 64) - 1)
+                bit = (h >> 33) & 1
+                db[cp][idx_s] = bit
+                if bit:
+                    mask_s = sum(1 << p for p in S)
+                    table[cp][mask_s] = 1
+            for p in range(m):
+                step = 1 << p
+                for y in range(1 << m):
+                    if y & step:
+                        table[cp][y] ^= table[cp][y ^ step]
+
+        sets = [E for s_sz in range(r + 1) for E in combinations(range(m), s_sz)]
+        e_masks = [sum(1 << p for p in E) for E in sets]
+        c_bits = w_small.bit_length() - 1
+        # Test a thorough set of (idx_s, cp, z) triples (all idx_s for m<=7, 64 for m=10)
+        s_indices = range(n_sub) if m <= 7 else range(0, n_sub, max(1, n_sub // 64))
+        z_list = [0, (1 << m) - 1, (0xAAAAAAAA & ((1 << m) - 1)), (0x55555555 & ((1 << m) - 1))]
+        for idx_s in s_indices:
+            S = subsets[idx_s]
+            v_bits = [1 if p in S else 0 for p in range(m)]
+            s_mask = sum(1 << p for p in S)
+            for z_val in z_list:
+                q1 = z_val
+                q2 = z_val ^ s_mask
+                a1_vals = [table[cp][q1 ^ em] for em in e_masks for cp in range(w_small)]
+                a2_vals = [table[cp][q2 ^ em] for em in e_masks for cp in range(w_small)]
+                for cp in range(w_small):
+                    c_vals = bits_of(cp, c_bits)
+                    got = circ.evaluate(v_bits + c_vals + a1_vals + a2_vals, [out_w])[0]
+                    assert got == db[cp][idx_s], ("e2e", m, D, w_small, idx_s, cp, z_val, got, db[cp][idx_s])
+                    checked += 1
+    return checked
+
 
 # ----------------------------------------------------------------------------- the cost theorem (§5)
 def point(m, D, w=W):
@@ -813,8 +922,8 @@ def point(m, D, w=W):
     r = (D - 1) // 2
     v = V(m, r)
     server = dict(S=w * 2 ** m, R=v, B=v, U=w * v, GA=m, GP=w * Z(m, D), Cq=m, Ca=w * v)
-    GR = sum(comb(m, s) for s in range(2, r + 1)) + w * (4 * v - 3) + 3 * (w - 1)
-    return dict(family="finite-differences", variant="fd-table-4KiB", params=dict(m=m, D=D, k=w),
+    GR = sum(comb(m, s) for s in range(2, r + 1)) + w * (3 * v - 2) + 3 * (w - 1)
+    return dict(family="finite-differences", variant="fd-xor-first-4KiB", params=dict(m=m, D=D, k=w),
                 source_stated=True, n0=w * comb(m, D), servers=[dict(server), dict(server)],
                 GQ=Q(m, D), GR=GR, kc="perfect", kp="perfect")
 
