@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "title": "Starter: Finite-difference two-server PIR (4 KiB records) at n = 10^15",
+  "title": "Antipodal One's-Complement Finite Differences (S <= 16n record: 1*afd_m39D15 + 1*afd_m38D13) at n = 10^15",
   "claims": [
     {
-      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py.",
+      "statement": "For the odd-degree Antipodal One's-Complement Finite-Difference points afd_m39D15 and afd_m38D13 (B = w = 32768, w_eff = 32767) of proof.md, the scheme is perfectly correct and perfectly one-server private, and its exact per-server quantities and client gate counts match proof.md section 0 and costs.py.",
       "evidence": [
         "proof.md",
         "costs.py"
@@ -14,59 +14,59 @@
         "size": "1e15",
         "kind": "theorem",
         "data": {
-          "family": "finite-differences",
-          "variant": "fd-table-4KiB",
-          "params": "integer m, odd integer D, 3 <= D <= m/2, k = 32768",
-          "costs_sha256": "200dd6a9032225ddcfc536803858e793dc9aa6f5ea5b6c5fcd628e9ea6b87b70",
+          "family": "finite_differences",
+          "variant": "antipodal-fd-1c-4KiB",
+          "params": "(39,15) and (38,13) at B = w = 32768",
+          "costs_sha256": "e4cab332a51c2c6e788e0527bf8c5fe15b0ccf5886b0fbb5e4cc95376cc8d44a",
           "headline_point": {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "afd_m39D15",
+            "n0": "823789925906220",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "9007199254740992",
+              "19311488",
+              "19311488",
+              "632798838784",
+              "38",
+              "1732622674008639680",
+              "38",
+              "632798838784"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "9007199254740992",
+              "19311488",
+              "19311488",
+              "632798838784",
+              "38",
+              "1732622674008639680",
+              "38",
+              "632798838784"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "14936",
+            "gr": "11390243721119",
             "kc": "p",
             "kp": "p"
           },
           "conversion": {
-            "kind": "pad",
-            "x": "m43D13",
-            "y": "",
+            "kind": "direct_sum",
+            "x": "afd_m39D15",
+            "y": "afd_m38D13",
             "a": "1",
             "b": "1"
           },
           "exact_scores": {
-            "W": "235790336043",
-            "S": "288230376151711744",
-            "C": "235790336043",
-            "L": "943168554760",
-            "P": "4009524281466683392"
+            "W": "742427983947",
+            "S": "13510798882111488",
+            "C": "742427983947",
+            "L": "13363544745447",
+            "P": "2503937482141735152"
           }
         }
       }
     },
     {
-      "statement": "Server work W = 235790336043 at n = 10^15 (pad of m43D13).",
+      "statement": "Server work W = 742427983947 at n = 10^15 (direct sum 1*afd_m39D15 + 1*afd_m38D13).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "742427983947",
         "denominator": "1"
       },
       "evidence": [
@@ -75,9 +75,9 @@
       ]
     },
     {
-      "statement": "Per-server storage S = 288230376151711744 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server storage S = 13510798882111488 bits at n = 10^15 (direct sum 1*afd_m39D15 + 1*afd_m38D13).",
       "score": {
-        "numerator": "288230376151711744",
+        "numerator": "13510798882111488",
         "denominator": "1"
       },
       "evidence": [
@@ -86,9 +86,9 @@
       ]
     },
     {
-      "statement": "Per-server communication C = 235790336043 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server communication C = 742427983947 bits at n = 10^15 (direct sum 1*afd_m39D15 + 1*afd_m38D13).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "742427983947",
         "denominator": "1"
       },
       "evidence": [
@@ -97,9 +97,9 @@
       ]
     },
     {
-      "statement": "Client work L = 943168554760 gates at n = 10^15 (pad of m43D13).",
+      "statement": "Client work L = 13363544745447 gates at n = 10^15 (direct sum 1*afd_m39D15 + 1*afd_m38D13).",
       "score": {
-        "numerator": "943168554760",
+        "numerator": "13363544745447",
         "denominator": "1"
       },
       "evidence": [
@@ -108,9 +108,9 @@
       ]
     },
     {
-      "statement": "Preprocessing P = 4009524281466683392 units at n = 10^15 (pad of m43D13).",
+      "statement": "Preprocessing P = 2503937482141735152 units at n = 10^15 (direct sum 1*afd_m39D15 + 1*afd_m38D13).",
       "score": {
-        "numerator": "4009524281466683392",
+        "numerator": "2503937482141735152",
         "denominator": "1"
       },
       "evidence": [
@@ -123,7 +123,7 @@
     {
       "id": "run_costs",
       "source": "costs.py",
-      "purpose": "Run starter small_case_test() and emit declared native points in the Docker sandbox.",
+      "purpose": "Run small_case_test() and emit declared native points and nominated direct sums in the Docker sandbox.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -166,47 +166,75 @@
         "k": 15,
         "pts": [
           {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "afd_m39D15",
+            "n0": "823789925906220",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "9007199254740992",
+              "19311488",
+              "19311488",
+              "632798838784",
+              "38",
+              "1732622674008639680",
+              "38",
+              "632798838784"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "9007199254740992",
+              "19311488",
+              "19311488",
+              "632798838784",
+              "38",
+              "1732622674008639680",
+              "38",
+              "632798838784"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "14936",
+            "gr": "11390243721119",
+            "kc": "p",
+            "kp": "p"
+          },
+          {
+            "id": "afd_m38D13",
+            "n0": "177431676349032",
+            "s1": [
+              "4503599627370496",
+              "3345616",
+              "3345616",
+              "109629145088",
+              "37",
+              "757804009250983984",
+              "37",
+              "109629145088"
+            ],
+            "s2": [
+              "4503599627370496",
+              "3345616",
+              "3345616",
+              "109629145088",
+              "37",
+              "757804009250983984",
+              "37",
+              "109629145088"
+            ],
+            "gq": "13060",
+            "gr": "1973300995694",
             "kc": "p",
             "kp": "p"
           }
         ],
         "conversion": {
-          "kind": "pad",
-          "x": "m43D13",
-          "y": "",
+          "kind": "direct_sum",
+          "x": "afd_m39D15",
+          "y": "afd_m38D13",
           "a": "1",
           "b": "1"
         },
         "claimed_scores": {
-          "W": "235790336043",
-          "S": "288230376151711744",
-          "C": "235790336043",
-          "L": "943168554760",
-          "P": "4009524281466683392"
+          "W": "742427983947",
+          "S": "13510798882111488",
+          "C": "742427983947",
+          "L": "13363544745447",
+          "P": "2503937482141735152"
         }
       }
     }
