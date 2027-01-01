@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "title": "Starter: Finite-difference two-server PIR (4 KiB records) at n = 10^15",
+  "title": "Krawtchouk-Weighted Quadratic-Phase Hadamard PIR qp15 (576 reads per 16384-record lane, integer layer weights) + split download at n = 10^15",
   "claims": [
     {
-      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py.",
+      "statement": "For qp15 = qp(15, 3, (-3, -3, 1, 1)) at lane width B = 32 (m_w = 1024 lanes of 16384 records of 31 bits per 4 KiB block), the Krawtchouk-weighted quadratic-phase half-cube Hadamard two-server PIR scheme over Z_{2^32-1} of proof.md, and the split_download primitive, are perfectly correct and perfectly private with the exact per-server quantities and client gate counts of proof.md section 0 (procedure-defined counts of the circuits built by costs.py; the 46-million-gate lanes are built butterfly by butterfly and counted by stream_lane); the listed points qp15_B32 and split_download contain no padding (proof.md section 6: mechanical certificates run by costs.py at the listed parameters, Lemma S, Lemma O).",
       "evidence": [
         "proof.md",
         "costs.py"
@@ -14,59 +14,59 @@
         "size": "1e15",
         "kind": "theorem",
         "data": {
-          "family": "finite-differences",
-          "variant": "fd-table-4KiB",
-          "params": "integer m, odd integer D, 3 <= D <= m/2, k = 32768",
-          "costs_sha256": "200dd6a9032225ddcfc536803858e793dc9aa6f5ea5b6c5fcd628e9ea6b87b70",
+          "family": "hadamard",
+          "variant": "qp15-halfcube-1c-lanes",
+          "params": "qp(15, 3, (-3, -3, 1, 1)), B = 32, m_w = 1024; listed qp15_B32 (16384 records of 31 bits per lane, 1024 lanes, 576 reads per server, 1184 carry-save leaves); plus split_download",
+          "costs_sha256": "1e7f0ccb6ab3ac7eff9086d43e45e6d6c19b596fbad19e050c46e36221f2e2f4",
           "headline_point": {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "qp15_B32",
+            "n0": "520093696",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "536870912",
+              "576",
+              "576",
+              "18874368",
+              "14",
+              "47294971904",
+              "14",
+              "18874368"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "536870912",
+              "576",
+              "576",
+              "18874368",
+              "14",
+              "47550824448",
+              "14",
+              "18874368"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "40",
+            "gr": "113363109",
             "kc": "p",
             "kp": "p"
           },
           "conversion": {
-            "kind": "pad",
-            "x": "m43D13",
+            "kind": "copies",
+            "x": "qp15_B32",
             "y": "",
             "a": "1",
             "b": "1"
           },
           "exact_scores": {
-            "W": "235790336043",
-            "S": "288230376151711744",
-            "C": "235790336043",
-            "L": "943168554760",
-            "P": "4009524281466683392"
+            "W": "36290359377242",
+            "S": "1032258345500672",
+            "C": "36290332459022",
+            "L": "217741994871292",
+            "P": "92459702587228160"
           }
         }
       }
     },
     {
-      "statement": "Server work W = 235790336043 at n = 10^15 (pad of m43D13).",
+      "statement": "Server work W = 36290359377242 work units at n = 10^15 (copies of qp15_B32 (k = 1922731)).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "36290359377242",
         "denominator": "1"
       },
       "evidence": [
@@ -75,9 +75,9 @@
       ]
     },
     {
-      "statement": "Per-server storage S = 288230376151711744 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server storage S = 1032258345500672 bits at n = 10^15 (copies of qp15_B32 (k = 1922731)).",
       "score": {
-        "numerator": "288230376151711744",
+        "numerator": "1032258345500672",
         "denominator": "1"
       },
       "evidence": [
@@ -86,9 +86,9 @@
       ]
     },
     {
-      "statement": "Per-server communication C = 235790336043 bits at n = 10^15 (pad of m43D13).",
+      "statement": "Per-server communication C = 36290332459022 bits at n = 10^15 (copies of qp15_B32 (k = 1922731)).",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "36290332459022",
         "denominator": "1"
       },
       "evidence": [
@@ -97,9 +97,9 @@
       ]
     },
     {
-      "statement": "Client work L = 943168554760 gates at n = 10^15 (pad of m43D13).",
+      "statement": "Client work L = 217741994871292 gates at n = 10^15 (copies of qp15_B32 (k = 1922731)).",
       "score": {
-        "numerator": "943168554760",
+        "numerator": "217741994871292",
         "denominator": "1"
       },
       "evidence": [
@@ -108,9 +108,9 @@
       ]
     },
     {
-      "statement": "Preprocessing P = 4009524281466683392 units at n = 10^15 (pad of m43D13).",
+      "statement": "Preprocessing P = 92459702587228160 units at n = 10^15 (copies of qp15_B32 (k = 1922731)).",
       "score": {
-        "numerator": "4009524281466683392",
+        "numerator": "92459702587228160",
         "denominator": "1"
       },
       "evidence": [
@@ -123,7 +123,7 @@
     {
       "id": "run_costs",
       "source": "costs.py",
-      "purpose": "Run starter small_case_test() and emit declared native points in the Docker sandbox.",
+      "purpose": "small_case_test: client certificate (proof.md 6.3) then all small-case tests; size: points, nominated direct sum, template and 8-record block certificates, stream_lane(15, 32, 1) (builds, structure-checks and counts lane 1); stream_lane2: the same for server 2. Also: certify_client, lane_local, stream_lane1, rare_check.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -132,7 +132,12 @@
             "maxLength": 32,
             "enum": [
               "small_case_test",
-              "size"
+              "size",
+              "stream_lane2",
+              "certify_client",
+              "lane_local",
+              "stream_lane1",
+              "rare_check"
             ]
           },
           "k": {
@@ -155,6 +160,10 @@
         {
           "mode": "size",
           "k": 15
+        },
+        {
+          "mode": "stream_lane2",
+          "k": 15
         }
       ]
     }
@@ -166,47 +175,75 @@
         "k": 15,
         "pts": [
           {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "qp15_B32",
+            "n0": "520093696",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "536870912",
+              "576",
+              "576",
+              "18874368",
+              "14",
+              "47294971904",
+              "14",
+              "18874368"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "536870912",
+              "576",
+              "576",
+              "18874368",
+              "14",
+              "47550824448",
+              "14",
+              "18874368"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "40",
+            "gr": "113363109",
+            "kc": "p",
+            "kp": "p"
+          },
+          {
+            "id": "split_download",
+            "n0": "65536",
+            "s1": [
+              "32768",
+              "1",
+              "1",
+              "32768",
+              "0",
+              "0",
+              "0",
+              "32768"
+            ],
+            "s2": [
+              "32768",
+              "1",
+              "1",
+              "32768",
+              "0",
+              "0",
+              "0",
+              "32768"
+            ],
+            "gq": "0",
+            "gr": "196605",
             "kc": "p",
             "kp": "p"
           }
         ],
         "conversion": {
-          "kind": "pad",
-          "x": "m43D13",
+          "kind": "copies",
+          "x": "qp15_B32",
           "y": "",
           "a": "1",
           "b": "1"
         },
         "claimed_scores": {
-          "W": "235790336043",
-          "S": "288230376151711744",
-          "C": "235790336043",
-          "L": "943168554760",
-          "P": "4009524281466683392"
+          "W": "36290359377242",
+          "S": "1032258345500672",
+          "C": "36290332459022",
+          "L": "217741994871292",
+          "P": "92459702587228160"
         }
       }
     }
