@@ -1,12 +1,13 @@
 {
   "version": 1,
-  "title": "Starter: Finite-difference two-server PIR (4 KiB records) at n = 10^15",
+  "title": "Conic letters and two-colour contractions at n = 10^15",
   "claims": [
     {
-      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py.",
+      "statement": "For exactly the parameter rows in proof.md section 1, the stated two-server protocol has perfect correctness and perfect one-server privacy, and the exact integer costs emitted by costs.py.",
       "evidence": [
         "proof.md",
-        "costs.py"
+        "costs.py",
+        "sample_scan.py"
       ],
       "structured": {
         "version": "cdp1",
@@ -14,59 +15,59 @@
         "size": "1e15",
         "kind": "theorem",
         "data": {
-          "family": "finite-differences",
-          "variant": "fd-table-4KiB",
-          "params": "integer m, odd integer D, 3 <= D <= m/2, k = 32768",
-          "costs_sha256": "200dd6a9032225ddcfc536803858e793dc9aa6f5ea5b6c5fcd628e9ea6b87b70",
+          "family": "conic",
+          "variant": "conic-15-14",
+          "params": "exact rows in section 1",
+          "costs_sha256": "f0eeabdfacaac3e8b3b28682ff9222aaf8ffecfb55c8d79a05d8bd4cfe981c5e",
           "headline_point": {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "conic-15-14",
+            "n0": "1000000000000000",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "1000000000000000",
+              "30517578125",
+              "30517578125",
+              "1000000000000000",
+              "4000034359738366",
+              "0",
+              "212991",
+              "212992"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "1000000000000000",
+              "30517578125",
+              "30517578125",
+              "1000000000000000",
+              "4000034359738366",
+              "0",
+              "212991",
+              "212992"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "433144",
+            "gr": "638975",
             "kc": "p",
             "kp": "p"
           },
           "conversion": {
             "kind": "pad",
-            "x": "m43D13",
+            "x": "conic-15-14",
             "y": "",
             "a": "1",
             "b": "1"
           },
           "exact_scores": {
-            "W": "235790336043",
-            "S": "288230376151711744",
-            "C": "235790336043",
-            "L": "943168554760",
-            "P": "4009524281466683392"
+            "W": "5000034359738366",
+            "S": "1000000000000000",
+            "C": "425983",
+            "L": "1072119",
+            "P": "1000000000000000"
           }
         }
       }
     },
     {
-      "statement": "Server work W = 235790336043 at n = 10^15 (pad of m43D13).",
+      "statement": "W = 5000034359738366 at n = 10^15 using the identity pad conversion for conic-15-14.",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "5000034359738366",
         "denominator": "1"
       },
       "evidence": [
@@ -75,9 +76,9 @@
       ]
     },
     {
-      "statement": "Per-server storage S = 288230376151711744 bits at n = 10^15 (pad of m43D13).",
+      "statement": "S = 1000000000000000 at n = 10^15 using the identity pad conversion for conic-15-14.",
       "score": {
-        "numerator": "288230376151711744",
+        "numerator": "1000000000000000",
         "denominator": "1"
       },
       "evidence": [
@@ -86,9 +87,9 @@
       ]
     },
     {
-      "statement": "Per-server communication C = 235790336043 bits at n = 10^15 (pad of m43D13).",
+      "statement": "C = 425983 at n = 10^15 using the identity pad conversion for conic-15-14.",
       "score": {
-        "numerator": "235790336043",
+        "numerator": "425983",
         "denominator": "1"
       },
       "evidence": [
@@ -97,9 +98,9 @@
       ]
     },
     {
-      "statement": "Client work L = 943168554760 gates at n = 10^15 (pad of m43D13).",
+      "statement": "L = 1072119 at n = 10^15 using the identity pad conversion for conic-15-14.",
       "score": {
-        "numerator": "943168554760",
+        "numerator": "1072119",
         "denominator": "1"
       },
       "evidence": [
@@ -108,9 +109,9 @@
       ]
     },
     {
-      "statement": "Preprocessing P = 4009524281466683392 units at n = 10^15 (pad of m43D13).",
+      "statement": "P = 1000000000000000 at n = 10^15 using the identity pad conversion for conic-15-14.",
       "score": {
-        "numerator": "4009524281466683392",
+        "numerator": "1000000000000000",
         "denominator": "1"
       },
       "evidence": [
@@ -123,7 +124,7 @@
     {
       "id": "run_costs",
       "source": "costs.py",
-      "purpose": "Run starter small_case_test() and emit declared native points in the Docker sandbox.",
+      "purpose": "Check all listed group selectors and small cases, and emit native costs for every declared row.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -166,47 +167,47 @@
         "k": 15,
         "pts": [
           {
-            "id": "m43D13",
-            "n0": "1198550160769024",
+            "id": "conic-15-14",
+            "n0": "1000000000000000",
             "s1": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "1000000000000000",
+              "30517578125",
+              "30517578125",
+              "1000000000000000",
+              "4000034359738366",
+              "0",
+              "212991",
+              "212992"
             ],
             "s2": [
-              "288230376151711744",
-              "7195750",
-              "7195750",
-              "235790336000",
-              "43",
-              "3721293905314971648",
-              "43",
-              "235790336000"
+              "1000000000000000",
+              "30517578125",
+              "30517578125",
+              "1000000000000000",
+              "4000034359738366",
+              "0",
+              "212991",
+              "212992"
             ],
-            "gq": "15057",
-            "gr": "943168539703",
+            "gq": "433144",
+            "gr": "638975",
             "kc": "p",
             "kp": "p"
           }
         ],
         "conversion": {
           "kind": "pad",
-          "x": "m43D13",
+          "x": "conic-15-14",
           "y": "",
           "a": "1",
           "b": "1"
         },
         "claimed_scores": {
-          "W": "235790336043",
-          "S": "288230376151711744",
-          "C": "235790336043",
-          "L": "943168554760",
-          "P": "4009524281466683392"
+          "W": "5000034359738366",
+          "S": "1000000000000000",
+          "C": "425983",
+          "L": "1072119",
+          "P": "1000000000000000"
         }
       }
     }
